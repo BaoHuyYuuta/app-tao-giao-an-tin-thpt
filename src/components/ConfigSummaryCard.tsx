@@ -121,7 +121,7 @@ export default function ConfigSummaryCard({
                   : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
               }`}
             >
-              {isKntt ? 'Có sẵn 93 bài' : 'Cần chụp / tải ảnh SGK'}
+              {isKntt ? 'Có sẵn 154 bài (5 sách)' : 'Cần chụp / tải ảnh SGK'}
             </span>
           </dd>
         </div>

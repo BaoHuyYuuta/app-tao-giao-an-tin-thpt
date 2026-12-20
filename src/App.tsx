@@ -39,8 +39,11 @@ import {
 import type { SgkLessonEntry } from './data/sgk10KnttData.ts';
 import {
   getSgkLessonById,
+  isBookDocId,
   searchAllSgkLessons,
+  SGK_BOOK_META,
   type LoadedSgkGrade,
+  type SgkTrackKey,
 } from './data/sgkCatalog.ts';
 import { exportToPdf, exportToWordDoc } from './utils/exportPlan.ts';
 import type {
@@ -178,6 +181,7 @@ export default function App() {
   const [sgkJumpNonce, setSgkJumpNonce] = useState<number>(0);
   const [activePrebuiltLessonId, setActivePrebuiltLessonId] = useState<string | null>(null);
   const [prebuiltInitialGrade, setPrebuiltInitialGrade] = useState<LoadedSgkGrade>(10);
+  const [prebuiltInitialTrack, setPrebuiltInitialTrack] = useState<SgkTrackKey>('unified');
   const [matchedSgkLesson, setMatchedSgkLesson] = useState<SgkLessonEntry | null>(null);
 
   // 3-step progressive composer state
@@ -992,14 +996,16 @@ export default function App() {
   };
 
   const handleOpenSgkLessonPdf = (lesson: SgkLessonEntry) => {
+    const meta = isBookDocId(lesson.sgkDocId) ? SGK_BOOK_META[lesson.sgkDocId] : null;
+    const tocPage = meta?.tocPdfPage ?? 6;
     setSgkActiveDocId(lesson.sgkDocId);
-    setSgkPdfPage(lesson.pdfAvailable === false ? 6 : lesson.pdfPageStart);
+    setSgkPdfPage(lesson.pdfAvailable === false ? tocPage : lesson.pdfPageStart);
     setSgkJumpNonce((n) => n + 1);
     setActiveTab('kho-sgk');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (lesson.pdfAvailable === false) {
+    if (lesson.pdfAvailable === false && meta) {
       pushToast(
-        `Bản PDF mẫu lớp 12 chưa gồm sau tr.78 — đã mở Mục lục gốc (PDF tr.6) cho ${lesson.shortCode}.`,
+        `Bản ảnh mẫu ${meta.shortLabel} hiện có đến tr.in ${meta.maxPrintedPageInPdf} — đã mở Mục lục gốc (ảnh tr.${tocPage}) cho ${lesson.shortCode}.`,
         'info'
       );
     }
@@ -1381,8 +1387,9 @@ export default function App() {
                     setActiveTab('ca-nhan');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  onOpenGradeInPrebuilt={(grade) => {
+                  onOpenGradeInPrebuilt={(grade, track) => {
                     setPrebuiltInitialGrade(grade);
+                    setPrebuiltInitialTrack(grade === 10 ? 'unified' : track ?? 'ICT');
                     setActiveTab('giao-an-san');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
@@ -1490,6 +1497,7 @@ export default function App() {
         {activeTab === 'giao-an-san' && (
           <PrebuiltPlansView
             initialGrade={prebuiltInitialGrade}
+            initialTrack={prebuiltInitialTrack}
             savedPlans={savedPlans}
             communityPlans={communityPlans}
             communityLoading={communityLoading}

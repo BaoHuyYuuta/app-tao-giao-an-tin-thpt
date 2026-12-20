@@ -70,7 +70,7 @@ const GUIDE_STEPS = [
   {
     step: '2',
     title: 'Chọn đúng hướng xử lý',
-    desc: 'Khớp bộ Kết nối tri thức (93 bài) sẽ có 2 lựa chọn: mở giáo án sẵn hoặc tự tạo mới. Sách khác chỉ phân tích & soạn mới.',
+    desc: 'Khớp bộ Kết nối tri thức (154 bài thuộc 5 sách: Lớp 10 chung, Lớp 11 & 12 chia ICT/CS) sẽ mở giáo án sẵn hoặc soạn mới.',
   },
   {
     step: '3',
@@ -80,7 +80,7 @@ const GUIDE_STEPS = [
   {
     step: '4',
     title: 'Kho riêng gọn gàng',
-    desc: 'Giáo án sẵn (93 bài KNTT), Kho SGK (3 bộ sách gốc nhảy trang 2 chiều), và Thông tư & NL được tách thành từng mục riêng.',
+    desc: 'Giáo án sẵn KNTT (5 sách ICT & CS), Kho SGK dạng ảnh theo bài (load nhanh), và Thông tư & NL được tách thành từng mục riêng.',
   },
 ];
 

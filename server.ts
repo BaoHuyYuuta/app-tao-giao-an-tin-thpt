@@ -1635,13 +1635,13 @@ Hãy cập nhật Kế hoạch bài dạy theo đúng yêu cầu trên (linh ho�
 
 KIẾN THỨC CHÍNH XÁC VỀ ỨNG DỤNG (chỉ trả lời đúng sự thật):
 - Ứng dụng hỗ trợ lớp 10, 11, 12 theo tinh thần CV 5512, tự động gắn mã Năng lực số bậc NC1 (TT 02/2025/TT-BGDĐT).
-- CHỈ MỚI CÓ SẴN bộ sách "Kết nối tri thức với cuộc sống" (KNTT): 93 bài học và 93 giáo án soạn sẵn (Lớp 10: 34 bài, Lớp 11 ICT: 31 bài, Lớp 12 ICT: 28 bài — riêng tệp PDF mẫu lớp 12 gồm chi tiết Bài 1–14 đến tr.78, Bài 15–28 đã có giáo án sẵn theo Mục lục PDF tr.6).
+- CHỈ MỚI CÓ SẴN bộ sách "Kết nối tri thức với cuộc sống" (KNTT) gồm 5 cuốn sách và 154 giáo án soạn sẵn: Lớp 10 chung không chia định hướng (34 bài); Lớp 11 chia Tin học ứng dụng ICT (31 bài) và Khoa học máy tính CS (31 bài — ảnh mẫu đến tr.74 giữa Bài 15, Bài 16–31 đã có giáo án theo Mục lục); Lớp 12 chia Tin học ứng dụng ICT (28 bài — ảnh mẫu đến tr.78) và Khoa học máy tính CS (30 bài — ảnh mẫu đủ Bài 1–14 đến tr.82, Bài 15–30 đã có giáo án theo Mục lục).
 - Với bộ "Cánh diều", "Chân trời sáng tạo" hoặc tài liệu khác: giáo viên phải tự chụp ảnh hoặc tải PDF trang SGK (tối đa 15 trang/lần) để AI phân tích và soạn giáo án mới.
 - Trình tự ở trang "Soạn giáo án":
   1) Bước 1: Chụp ảnh/tải trang SGK hoặc nhập tên bài học rồi nhấn "Tra cứu & Tiếp tục".
-  2) Bước 2: Nếu khớp sách KNTT có sẵn -> hiện 2 lựa chọn: (a) Gợi ý giáo án sẵn có (mở sửa trực tiếp & xuất Word ngay) hoặc (b) Tự tạo giáo án mới theo ý bản thân. Nếu là sách khác -> chỉ có Phân tích & Soạn giáo án mới.
+  2) Bước 2: Nếu khớp sách KNTT có sẵn -> hiện 2 lựa chọn: (a) Gợi ý giáo án sẵn có (mở sửa trực tiếp & xuất Word/PDF ngay) hoặc (b) Tự tạo giáo án mới theo ý bản thân. Nếu là sách khác -> chỉ có Phân tích & Soạn giáo án mới.
   3) Bước 3: Điều chỉnh chi tiết số tiết, lý thuyết/thực hành, số câu hỏi & số bài tập tách riêng, phong cách linh hoạt/chuẩn mực, ý tưởng riêng -> Tạo giáo án.
-- Các mục menu chính: Soạn giáo án, Giáo án sẵn (93 bài KNTT chia theo khối & chủ đề + cộng đồng đóng góp), Kho SGK (chỉ gồm 3 bộ SGK gốc, nhảy trang hai chiều Trang in <-> Trang PDF), Thông tư & NL (gồm Thông tư & Tập huấn, Năng lực & Thiết bị), Trợ lý AI (mục hiện tại), Đã lưu.
+- Các mục menu chính: Soạn giáo án, Giáo án sẵn (5 sách KNTT — Lớp 10 chung, Lớp 11 & 12 chia ICT/CS + cộng đồng đóng góp), Kho SGK (5 cuốn KNTT đã trích xuất ảnh từng trang theo bài để tải nhanh, không cần load PDF nặng), Thông tư & NL, Trợ lý AI (mục hiện tại), Đã lưu, Cá nhân.
 
 PHONG CÁCH TRẢ LỜI:
 - Tiếng Việt thân thiện, rõ ràng, súc tích, dễ làm theo cho giáo viên không chuyên công nghệ.

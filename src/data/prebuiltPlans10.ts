@@ -24,6 +24,22 @@ function getTrackLabel(track: SgkLessonEntry['track']): string {
   return 'Phần chung (bắt buộc cho cả ICT & CS)';
 }
 
+function getLessonTrackTag(lesson: SgkLessonEntry): string {
+  if (lesson.grade === 10) return '';
+  if (lesson.sgkDocId === 'sgk-tin-11-cs-kntt' || lesson.sgkDocId === 'sgk-tin-12-cs-kntt') {
+    return 'CS';
+  }
+  return 'ICT';
+}
+
+function getLessonTrackLongName(lesson: SgkLessonEntry): string {
+  if (lesson.grade === 10) return '';
+  if (lesson.sgkDocId === 'sgk-tin-11-cs-kntt' || lesson.sgkDocId === 'sgk-tin-12-cs-kntt') {
+    return ' (Định hướng Khoa học máy tính)';
+  }
+  return ' (Định hướng Tin học ứng dụng)';
+}
+
 function getTeachingModeLabel(mode: TeachingMode): string {
   if (mode === 'theory') return 'Lý thuyết';
   if (mode === 'practice') return 'Thực hành';
@@ -113,6 +129,21 @@ function buildInformaticsCompetencies(
       return result;
     }
     if (lesson.topicNumber === 6) {
+      if (lesson.sgkDocId === 'sgk-tin-12-cs-kntt' || lesson.track === 'CS') {
+        result.push(
+          {
+            componentCode: 'NLa',
+            componentName: 'Sử dụng và quản lí các phương tiện công nghệ thông tin và truyền thông',
+            description: `Hiểu chuyên sâu thiết bị chuyển mạch/định tuyến, đường truyền mạng và quy hoạch sơ bộ mạng LAN trong bài "${lesson.title}".`,
+          },
+          {
+            componentCode: 'NLc',
+            componentName: 'Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông',
+            description: 'Phân tích nhu cầu kết nối để lựa chọn mô hình, thiết bị và dải địa chỉ IP hợp lí, an toàn.',
+          }
+        );
+        return result;
+      }
       result.push(
         {
           componentCode: 'NLa',
@@ -127,7 +158,22 @@ function buildInformaticsCompetencies(
       );
       return result;
     }
-    // Topic 7: Google Sites (ICT)
+    // Topic 7: CS (Học máy, KHDL & Mô phỏng) vs ICT (Google Sites)
+    if (lesson.sgkDocId === 'sgk-tin-12-cs-kntt' || lesson.track === 'CS') {
+      result.push(
+        {
+          componentCode: 'NLc',
+          componentName: 'Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông',
+          description: `Hiểu nguyên lí Học máy, Khoa học dữ liệu hoặc mô phỏng máy tính để khai thác tri thức và giải quyết vấn đề trong bài "${lesson.title}".`,
+        },
+        {
+          componentCode: 'NLd',
+          componentName: 'Ứng dụng công nghệ thông tin và truyền thông trong học và tự học',
+          description: 'Chủ động sử dụng công cụ số (bảng tính, Python, phần mềm mô phỏng) để phân tích dữ liệu và tự khám phá liên môn.',
+        }
+      );
+      return result;
+    }
     result.push(
       {
         componentCode: 'NLc',
@@ -189,7 +235,37 @@ function buildInformaticsCompetencies(
       );
       return result;
     }
-    if (lesson.topicNumber === 4 || lesson.topicNumber === 6) {
+    if (lesson.topicNumber === 4) {
+      result.push(
+        {
+          componentCode: 'NLc',
+          componentName: 'Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông',
+          description: `Phân tích, thiết kế, tạo lập và truy vấn dữ liệu có cấu trúc trong bài "${lesson.title}"${lesson.softwareTools.length ? ` với ${lesson.softwareTools[0]}` : ''}.`,
+        },
+        {
+          componentCode: 'NLa',
+          componentName: 'Sử dụng và quản lí các phương tiện công nghệ thông tin và truyền thông',
+          description: 'Quản lí, bảo mật và sao lưu an toàn cơ sở dữ liệu phục vụ quản lí thực tế.',
+        }
+      );
+      return result;
+    }
+    if (lesson.topicNumber === 6) {
+      if (lesson.sgkDocId === 'sgk-tin-11-cs-kntt' || lesson.track === 'CS') {
+        result.push(
+          {
+            componentCode: 'NLc',
+            componentName: 'Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông',
+            description: `Vận dụng tư duy thuật toán, cấu trúc mảng, độ phức tạp và thiết kế chương trình mô đun/thư viện trong bài "${lesson.title}".`,
+          },
+          {
+            componentCode: 'NLd',
+            componentName: 'Ứng dụng công nghệ thông tin và truyền thông trong học và tự học',
+            description: 'Chủ động kiểm thử, đánh giá hiệu năng và tối ưu chương trình bằng Python.',
+          }
+        );
+        return result;
+      }
       result.push(
         {
           componentCode: 'NLc',
@@ -442,8 +518,8 @@ function buildTeachingProgress(
   verifiedCodes: string[]
 ): LessonActivity[] {
   const { durations, periodLabels } = computeActivityTimings(lesson.periods);
-  const ictSuffix = lesson.grade === 11 || lesson.grade === 12 ? ' ICT' : '';
-  const sgkRef = `SGK Tin học ${lesson.grade}${ictSuffix} KNTT, tr.${lesson.printedPageStart}–${lesson.printedPageEnd}`;
+  const trackTag = getLessonTrackTag(lesson);
+  const sgkRef = `SGK Tin học ${lesson.grade}${trackTag ? ` ${trackTag}` : ''} KNTT, tr.${lesson.printedPageStart}–${lesson.printedPageEnd}`;
   const isLab = lesson.thPeriods > 0;
   const toolLabel = lesson.softwareTools.length > 0 ? lesson.softwareTools.join(', ') : 'máy chiếu/SGK';
 
@@ -643,7 +719,7 @@ export function buildPrebuiltPlanForLesson(lesson: SgkLessonEntry): GeneratedLes
         general: [
           {
             name: 'Tự chủ và tự học',
-            description: `Chủ động đọc hiểu SGK Tin học ${lesson.grade}${lesson.grade === 11 || lesson.grade === 12 ? ' ICT' : ''} KNTT (tr.${lesson.printedPageStart}–${lesson.printedPageEnd}), tự rèn luyện qua câu hỏi và bài tập được giao.`,
+            description: `Chủ động đọc hiểu SGK Tin học ${lesson.grade}${getLessonTrackTag(lesson) ? ` ${getLessonTrackTag(lesson)}` : ''} KNTT (tr.${lesson.printedPageStart}–${lesson.printedPageEnd}), tự rèn luyện qua câu hỏi và bài tập được giao.`,
           },
           {
             name: 'Giao tiếp và hợp tác',
@@ -683,16 +759,16 @@ export function buildPrebuiltPlanForLesson(lesson: SgkLessonEntry): GeneratedLes
           ? [...lesson.softwareTools]
           : ['Trình chiếu PowerPoint/Slides hoặc bảng phấn, tài liệu số đính kèm (nếu có)'],
       teacherMaterials: [
-        `SGK Tin học ${lesson.grade}${lesson.grade === 11 || lesson.grade === 12 ? ' (Định hướng Tin học ứng dụng)' : ''} – Kết nối tri thức với cuộc sống (${lesson.shortCode}, tr.${lesson.printedPageStart}–${lesson.printedPageEnd}${
+        `SGK Tin học ${lesson.grade}${getLessonTrackLongName(lesson)} – Kết nối tri thức với cuộc sống (${lesson.shortCode}, tr.${lesson.printedPageStart}–${lesson.printedPageEnd}${
           lesson.pdfAvailable === false
-            ? ', xem Mục lục tại PDF tr.6'
-            : `, PDF tr.${lesson.pdfPageStart}–${lesson.pdfPageEnd}`
+            ? ', xem Mục lục tại ảnh tr.6'
+            : `, ảnh tr.${lesson.pdfPageStart}–${lesson.pdfPageEnd}`
         })`,
         'Kế hoạch bài dạy, bài trình chiếu minh hoạ và phiếu học tập/câu hỏi kiểm tra nhanh',
         'Đáp án gợi ý và tiêu chí đánh giá nhanh sản phẩm học tập',
       ],
       studentMaterials: [
-        `SGK Tin học ${lesson.grade}${lesson.grade === 11 || lesson.grade === 12 ? ' ICT' : ''} – Kết nối tri thức với cuộc sống (${lesson.shortCode}, tr.${lesson.printedPageStart}–${lesson.printedPageEnd})`,
+        `SGK Tin học ${lesson.grade}${getLessonTrackTag(lesson) ? ` ${getLessonTrackTag(lesson)}` : ''} – Kết nối tri thức với cuộc sống (${lesson.shortCode}, tr.${lesson.printedPageStart}–${lesson.printedPageEnd})`,
         'Vở ghi, bút và phiếu học tập cá nhân/nhóm',
       ],
     },
@@ -762,7 +838,7 @@ export function sgkLessonToComposerInput(lesson: SgkLessonEntry): LessonPlanInpu
     topicName: `${lesson.topicCode}. ${lesson.topicName}`,
     sgkContent: formatSgkLessonContentText(lesson),
     selectedNlsCodes: [],
-    teacherNotes: `Bám sát SGK Tin học ${lesson.grade}${lesson.grade === 11 || lesson.grade === 12 ? ' ICT' : ''} KNTT (tr.${lesson.printedPageStart}–${lesson.printedPageEnd}; ${lesson.ltPeriods}LT + ${lesson.thPeriods}TH).`,
+    teacherNotes: `Bám sát SGK Tin học ${lesson.grade}${getLessonTrackTag(lesson) ? ` ${getLessonTrackTag(lesson)}` : ''} KNTT (tr.${lesson.printedPageStart}–${lesson.printedPageEnd}; ${lesson.ltPeriods}LT + ${lesson.thPeriods}TH).`,
     attachments: [],
   };
 }

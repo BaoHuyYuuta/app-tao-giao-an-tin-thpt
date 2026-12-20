@@ -23,11 +23,15 @@ import { getAllPrebuiltPlans } from '../data/prebuiltPlans10.ts';
 import type { SgkLessonEntry } from '../data/sgk10KnttData.ts';
 import {
   formatPeriodBreakdown,
-  getSgkLessonsForGrade,
-  getSgkTopicsForGrade,
+  getBookDocId,
+  getBooksForGrade,
+  getSgkLessonsForBook,
+  getSgkTopicsForBook,
   searchAllSgkLessons,
-  SGK_GRADE_META,
+  SGK_BOOK_META,
+  TOTAL_PREBUILT_PLAN_COUNT,
   type LoadedSgkGrade,
+  type SgkTrackKey,
 } from '../data/sgkCatalog.ts';
 import type {
   GeneratedLessonPlan,
@@ -38,6 +42,7 @@ import type {
 
 interface PrebuiltPlansViewProps {
   initialGrade?: LoadedSgkGrade;
+  initialTrack?: SgkTrackKey;
   savedPlans: SavedLessonPlan[];
   communityPlans: PublicLessonPlanEntry[];
   communityLoading: boolean;
@@ -65,6 +70,7 @@ const MODE_FILTERS: { id: TeachingMode | 'all'; label: string }[] = [
 
 export default function PrebuiltPlansView({
   initialGrade = 10,
+  initialTrack,
   savedPlans,
   communityPlans,
   communityLoading,
@@ -84,9 +90,13 @@ export default function PrebuiltPlansView({
 }: PrebuiltPlansViewProps) {
   const [librarySection, setLibrarySection] = useState<'kntt' | 'community'>('kntt');
   const [selectedGrade, setSelectedGrade] = useState<LoadedSgkGrade>(initialGrade);
+  const [selectedTrack, setSelectedTrack] = useState<SgkTrackKey>(
+    initialGrade === 10 ? 'unified' : initialTrack === 'CS' ? 'CS' : 'ICT'
+  );
   useEffect(() => {
     setSelectedGrade(initialGrade);
-  }, [initialGrade]);
+    setSelectedTrack(initialGrade === 10 ? 'unified' : initialTrack === 'CS' ? 'CS' : 'ICT');
+  }, [initialGrade, initialTrack]);
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState<TeachingMode | 'all'>('all');
   const [onlyEdited, setOnlyEdited] = useState(false);
@@ -150,9 +160,11 @@ export default function PrebuiltPlansView({
     }
   };
 
-  const gradeMeta = SGK_GRADE_META[selectedGrade];
-  const gradeTopics = useMemo(() => getSgkTopicsForGrade(selectedGrade), [selectedGrade]);
-  const gradeLessons = useMemo(() => getSgkLessonsForGrade(selectedGrade), [selectedGrade]);
+  const activeDocId = getBookDocId(selectedGrade, selectedTrack);
+  const gradeMeta = SGK_BOOK_META[activeDocId];
+  const gradeBooks = useMemo(() => getBooksForGrade(selectedGrade), [selectedGrade]);
+  const gradeTopics = useMemo(() => getSgkTopicsForBook(activeDocId), [activeDocId]);
+  const gradeLessons = useMemo(() => getSgkLessonsForBook(activeDocId), [activeDocId]);
 
   const allPrebuilt = useMemo(() => getAllPrebuiltPlans(), []);
   const prebuiltById = useMemo(
@@ -182,7 +194,12 @@ export default function PrebuiltPlansView({
 
   const groupedTopics = useMemo(() => {
     const base = query.trim()
-      ? searchAllSgkLessons(query, selectedGrade, gradeLessons.length)
+      ? searchAllSgkLessons(
+          query,
+          selectedGrade,
+          gradeLessons.length,
+          selectedGrade === 10 ? undefined : selectedTrack
+        )
       : gradeLessons;
 
     const matchedIds = new Set(
@@ -206,7 +223,7 @@ export default function PrebuiltPlansView({
         return { topic, lessons, totalPeriods, totalLt, totalTh };
       })
       .filter((group) => group.lessons.length > 0);
-  }, [query, selectedGrade, gradeLessons, gradeTopics, modeFilter, onlyEdited, customizedByLessonId]);
+  }, [query, selectedGrade, selectedTrack, gradeLessons, gradeTopics, modeFilter, onlyEdited, customizedByLessonId]);
 
   const visibleCount = useMemo(
     () => groupedTopics.reduce((sum, g) => sum + g.lessons.length, 0),
@@ -215,10 +232,10 @@ export default function PrebuiltPlansView({
 
   const allCollapsed =
     groupedTopics.length > 0 &&
-    groupedTopics.every((g) => collapsedTopics[`${selectedGrade}-${g.topic.number}`]);
+    groupedTopics.every((g) => collapsedTopics[`${activeDocId}-${g.topic.number}`]);
 
   const handleToggleTopic = (topicNumber: number) => {
-    const key = `${selectedGrade}-${topicNumber}`;
+    const key = `${activeDocId}-${topicNumber}`;
     setCollapsedTopics((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
@@ -226,7 +243,7 @@ export default function PrebuiltPlansView({
     const next: Record<string, boolean> = { ...collapsedTopics };
     const targetState = !allCollapsed;
     for (const g of groupedTopics) {
-      next[`${selectedGrade}-${g.topic.number}`] = targetState;
+      next[`${activeDocId}-${g.topic.number}`] = targetState;
     }
     setCollapsedTopics(next);
   };
@@ -252,7 +269,7 @@ export default function PrebuiltPlansView({
             }`}
           >
             <FileCheck2 className="h-4 w-4" />
-            <span>Giáo án sẵn KNTT (93)</span>
+            <span>Giáo án sẵn KNTT ({TOTAL_PREBUILT_PLAN_COUNT})</span>
           </button>
 
           <button
@@ -523,41 +540,94 @@ export default function PrebuiltPlansView({
                 Kho giáo án soạn sẵn THPT
               </h1>
               <p className="mt-1 text-sm leading-relaxed text-[#5C4D43]">
-                Hiện chỉ mới cập nhật sẵn bộ <strong>Kết nối tri thức với cuộc sống</strong> (93 bài chuẩn CV 5512, gắn mã NLS NC1). Với <strong>Cánh diều</strong> hoặc <strong>Chân trời sáng tạo</strong>, thầy/cô vui lòng chụp ảnh / tải trang SGK tại mục <strong>Soạn giáo án</strong>.
+                Đã cập nhật sẵn <strong>5 cuốn sách Kết nối tri thức</strong> ({TOTAL_PREBUILT_PLAN_COUNT} giáo án chuẩn CV 5512, gắn mã NLS NC1). <strong>Lớp 10</strong> học chung không chia định hướng; <strong>Lớp 11 &amp; 12</strong> tách riêng <strong>Tin học ứng dụng (ICT)</strong> và <strong>Khoa học máy tính (CS)</strong>.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-            {([10, 11, 12] as LoadedSgkGrade[]).map((g) => {
-              const meta = SGK_GRADE_META[g];
-              const active = selectedGrade === g;
-              return (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => {
-                    setSelectedGrade(g);
-                    setOnlyEdited(false);
-                    setConfirmResetId(null);
-                  }}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-all cursor-pointer ${
-                    active
-                      ? 'border-[#D96B38] bg-[#D96B38] text-white shadow-sm'
-                      : 'border-[#E6D6C5] bg-[#FFF9F2] text-[#5C4D43] hover:border-[#D96B38]/50 hover:bg-[#FDE6D2]/45 hover:text-[#2D241E]'
-                  }`}
-                >
-                  <span>{meta.shortLabel}</span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                      active ? 'bg-white/20 text-white' : 'bg-[#EFE2D5] text-[#5C4D43]'
-                    }`}
-                  >
-                    {meta.lessonCount}
+            <div className="space-y-2.5">
+              {/* Grade Selector */}
+              <div className="flex flex-wrap gap-2">
+                {([10, 11, 12] as LoadedSgkGrade[]).map((g) => {
+                  const active = selectedGrade === g;
+                  const books = getBooksForGrade(g);
+                  const badge =
+                    g === 10
+                      ? `${books[0].lessonCount} bài`
+                      : `ICT (${books[0].lessonCount}) · CS (${books[1].lessonCount})`;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        setSelectedGrade(g);
+                        setSelectedTrack(g === 10 ? 'unified' : selectedTrack === 'CS' ? 'CS' : 'ICT');
+                        setOnlyEdited(false);
+                        setConfirmResetId(null);
+                      }}
+                      className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-all ${
+                        active
+                          ? 'border-[#D96B38] bg-[#D96B38] text-white shadow-sm'
+                          : 'border-[#E6D6C5] bg-[#FFF9F2] text-[#5C4D43] hover:border-[#D96B38]/50 hover:bg-[#FDE6D2]/45 hover:text-[#2D241E]'
+                      }`}
+                    >
+                      <span>Lớp {g}</span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                          active ? 'bg-white/20 text-white' : 'bg-[#EFE2D5] text-[#5C4D43]'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Track Selector — ONLY for Grades 11 & 12 (Grade 10 is unified!) */}
+              {selectedGrade !== 10 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-[#7D6B5E]">
+                    Định hướng lớp {selectedGrade}:
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                  {gradeBooks.map((book) => {
+                    const isTrackActive = book.track === selectedTrack;
+                    return (
+                      <button
+                        key={book.docId}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTrack(book.track);
+                          setOnlyEdited(false);
+                          setConfirmResetId(null);
+                        }}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
+                          isTrackActive
+                            ? book.track === 'CS'
+                              ? 'border-[#2B5D9E] bg-[#2B5D9E] text-white shadow-xs'
+                              : 'border-[#3E7051] bg-[#3E7051] text-white shadow-xs'
+                            : 'border-[#E6D6C5] bg-white text-[#5C4D43] hover:bg-[#FFF9F2]'
+                        }`}
+                      >
+                        <span>
+                          {book.track === 'CS' ? 'Khoa học máy tính (CS)' : 'Tin học ứng dụng (ICT)'}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                            isTrackActive ? 'bg-white/20 text-white' : 'bg-[#F3E8DC] text-[#5C4D43]'
+                          }`}
+                        >
+                          {book.lessonCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[11px] font-medium text-[#7D6B5E]">
+                  Lớp 10 học theo chương trình chung — không chia định hướng ICT / CS.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="relative hidden min-h-[160px] bg-[#FFF4E8] lg:col-span-4 lg:block">
@@ -577,9 +647,9 @@ export default function PrebuiltPlansView({
             <span className="font-mono tabular-nums">
               {gradeMeta.topicCount} chủ đề · {gradeMeta.lessonCount} bài · {totalPeriodsInGrade} tiết
             </span>
-            {gradeMeta.isPreviewPdf && (
+            {gradeMeta.isPreviewPdf && gradeMeta.previewSummary && (
               <span className="rounded-md bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
-                PDF mẫu: Bài 1–14 · Bài 15–28 soạn sẵn theo Mục lục SGK
+                {gradeMeta.previewSummary}
               </span>
             )}
           </div>
@@ -684,7 +754,7 @@ export default function PrebuiltPlansView({
           </div>
 
           {groupedTopics.map(({ topic, lessons, totalPeriods, totalLt, totalTh }) => {
-            const key = `${selectedGrade}-${topic.number}`;
+            const key = `${activeDocId}-${topic.number}`;
             const isCollapsed = !!collapsedTopics[key] && !query.trim();
 
             return (
@@ -754,7 +824,7 @@ export default function PrebuiltPlansView({
                                 )}
                                 {isPartialPdf && (
                                   <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
-                                    PDF đến tr.78
+                                    Ảnh đến tr.{gradeMeta.maxPrintedPageInPdf}
                                   </span>
                                 )}
                               </div>
@@ -834,13 +904,13 @@ export default function PrebuiltPlansView({
                                   onClick={() => onOpenSgkLessonPdf(lesson)}
                                   title={
                                     isOnlyToc
-                                      ? 'Mở Mục lục SGK (PDF tr.6)'
-                                      : `Mở SGK trang in ${lesson.printedPageStart} (PDF tr.${lesson.pdfPageStart})`
+                                      ? 'Mở ảnh Mục lục SGK (ảnh tr.6)'
+                                      : `Mở ảnh SGK trang in ${lesson.printedPageStart} (ảnh tr.${lesson.pdfPageStart})`
                                   }
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#E6D6C5] bg-[#FFF9F2] px-2.5 py-1.5 text-xs font-medium text-[#5C4D43] transition-colors hover:bg-[#FDE6D2]/60 hover:text-[#2D241E] cursor-pointer"
                                 >
                                   <BookOpen className="h-3.5 w-3.5 text-[#D96B38]" />
-                                  <span>{isOnlyToc ? 'Mục lục' : 'SGK'}</span>
+                                  <span>{isOnlyToc ? 'Mục lục' : 'Ảnh SGK'}</span>
                                 </button>
 
                                 <button

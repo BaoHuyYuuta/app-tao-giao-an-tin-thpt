@@ -38,9 +38,12 @@ import {
 import type { SgkLessonEntry } from '../data/sgk10KnttData.ts';
 import {
   formatPeriodBreakdown,
+  getBooksForGrade,
   getSgkLessonsForGrade,
   getSgkTopicsForGrade,
+  TOTAL_PREBUILT_PLAN_COUNT,
   type LoadedSgkGrade,
+  type SgkTrackKey,
 } from '../data/sgkCatalog.ts';
 import type {
   LessonAttachment,
@@ -89,7 +92,7 @@ interface ComposerStartStepProps {
   onOpenAiAssistant: () => void;
   onOpenSgkLibrary?: () => void;
   onOpenAccount?: () => void;
-  onOpenGradeInPrebuilt?: (grade: LoadedSgkGrade) => void;
+  onOpenGradeInPrebuilt?: (grade: LoadedSgkGrade, track?: SgkTrackKey) => void;
   communityPlans?: PublicLessonPlanEntry[];
   onOpenCommunityPlan?: (entry: PublicLessonPlanEntry) => void;
 }
@@ -107,7 +110,7 @@ const GRADE_SHOWCASE_META: {
   {
     grade: 10,
     title: 'Tin học 10',
-    subtitle: 'Máy tính, mạng, đạo đức số, đồ hoạ & lập trình Python cơ bản',
+    subtitle: 'Chương trình chung (không chia ICT/CS): máy tính, mạng, đồ hoạ & Python',
     image: cardTin10Img,
     imageAlt: 'Minh họa Tin học 10 với máy tính, sơ đồ thuật toán và sách học',
     accentBg: 'bg-[#FDE6D2]',
@@ -116,20 +119,20 @@ const GRADE_SHOWCASE_META: {
   },
   {
     grade: 11,
-    title: 'Tin học 11 ICT',
-    subtitle: 'Hệ điều hành, cơ sở dữ liệu quan hệ, SQL & thiết kế ảnh',
+    title: 'Tin học 11 (ICT & CS)',
+    subtitle: 'Chia 2 định hướng: THƯD (CSDL, GIMP/Video) & KHMT (Mảng, thuật toán, mô đun)',
     image: cardTin11Img,
-    imageAlt: 'Minh họa Tin học 11 với cơ sở dữ liệu, thư mục và chỉnh sửa ảnh',
+    imageAlt: 'Minh họa Tin học 11 với cơ sở dữ liệu, thuật toán và chỉnh sửa ảnh',
     accentBg: 'bg-[#E6EFE7]',
     accentText: 'text-[#31593F]',
     featuredIndices: [0, 9],
   },
   {
     grade: 12,
-    title: 'Tin học 12 ICT',
-    subtitle: 'Trí tuệ nhân tạo, mạng máy tính & tạo trang web HTML/CSS',
+    title: 'Tin học 12 (ICT & CS)',
+    subtitle: 'Chia 2 định hướng: THƯD (Web, thiết bị số) & KHMT (Mạng, Học máy, KHDL)',
     image: cardTin12Img,
-    imageAlt: 'Minh họa Tin học 12 với giao diện web và mạng nơ-ron AI',
+    imageAlt: 'Minh họa Tin học 12 với giao diện web, học máy và khoa học dữ liệu',
     accentBg: 'bg-[#FDF0D5]',
     accentText: 'text-[#8C5E0A]',
     featuredIndices: [0, 6],
@@ -292,10 +295,7 @@ export default function ComposerStartStep({
 
   // ===================== STEP 1: FRIENDLY ILLUSTRATED ENTRY WORKSPACE =====================
   if (step === 'entry') {
-    const totalLessonsCount =
-      getSgkLessonsForGrade(10).length +
-      getSgkLessonsForGrade(11).length +
-      getSgkLessonsForGrade(12).length;
+    const totalLessonsCount = TOTAL_PREBUILT_PLAN_COUNT;
 
     return (
       <div className="mx-auto max-w-7xl space-y-6 py-1 sm:py-3">
@@ -753,10 +753,16 @@ export default function ComposerStartStep({
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B5A4E]">
                         <span className="font-mono font-semibold tabular-nums text-[#2D241E]">
-                          {gradeLessons.length} bài
+                          {item.grade === 10
+                            ? `${gradeLessons.length} bài`
+                            : getBooksForGrade(item.grade)
+                                .map((b) => `${b.track} ${b.lessonCount}`)
+                                .join(' · ')}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">{gradeTopics.length} chủ đề</span>
+                        <span className="font-mono tabular-nums">
+                          {item.grade === 10 ? `${gradeTopics.length} chủ đề` : '2 sách'}
+                        </span>
                         <span aria-hidden="true">·</span>
                         <span>KNTT</span>
                       </div>
@@ -789,18 +795,47 @@ export default function ComposerStartStep({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenGradeInPrebuilt
-                          ? onOpenGradeInPrebuilt(item.grade)
-                          : onOpenPrebuiltLibrary()
-                      }
-                      className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-opacity hover:opacity-90 ${item.accentBg} ${item.accentText}`}
-                    >
-                      <span>Xem kho {item.title}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                    {item.grade === 10 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenGradeInPrebuilt
+                            ? onOpenGradeInPrebuilt(10, 'unified')
+                            : onOpenPrebuiltLibrary()
+                        }
+                        className={`inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-opacity hover:opacity-90 ${item.accentBg} ${item.accentText}`}
+                      >
+                        <span>Xem kho Tin học 10</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenGradeInPrebuilt
+                              ? onOpenGradeInPrebuilt(item.grade, 'ICT')
+                              : onOpenPrebuiltLibrary()
+                          }
+                          className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#E6EFE7] px-3 py-2.5 text-xs font-bold text-[#2D593D] transition-opacity hover:opacity-90"
+                        >
+                          <span>THƯD (ICT)</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenGradeInPrebuilt
+                              ? onOpenGradeInPrebuilt(item.grade, 'CS')
+                              : onOpenPrebuiltLibrary()
+                          }
+                          className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#E6EEF8] px-3 py-2.5 text-xs font-bold text-[#1D4E89] transition-opacity hover:opacity-90"
+                        >
+                          <span>KHMT (CS)</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </article>
               );

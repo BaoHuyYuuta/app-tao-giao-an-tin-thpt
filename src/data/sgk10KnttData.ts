@@ -47,6 +47,19 @@ export const REFERENCE_PDF_DOCS: ReferencePdfDoc[] = [
     isPrimaryTextbook: true,
   },
   {
+    id: 'sgk-tin-11-cs-kntt',
+    title: 'SGK Tin học 11 – Định hướng Khoa học máy tính (Kết nối tri thức · Bản xem trước)',
+    shortTitle: 'SGK Tin học 11 CS (KNTT)',
+    category: 'SGK',
+    gradeLabel: 'Lớp 11 (CS)',
+    pagesCount: 76,
+    description:
+      'Bản mẫu 76 trang (đã trích xuất ảnh từng trang): đầy đủ Mục lục 31 bài (tr. ảnh 6) và nội dung Bài 1–14, một phần Bài 15 (tr.in 5–74). Bài 16–31 đã có giáo án soạn sẵn theo đúng Mục lục SGK.',
+    url: '/assets/aistudio/SGK_Tin_h_c_11_-___nh_h__ng_khoa_h_c_m_y_t_nh-mau_compressed_47228487.pdf',
+    fileName: 'SGK_Tin_hoc_11_CS_KNTT_mau.pdf',
+    isPrimaryTextbook: true,
+  },
+  {
     id: 'sgk-tin-12-ict-kntt',
     title: 'SGK Tin học 12 – Định hướng Tin học ứng dụng (Kết nối tri thức · Bản xem trước)',
     shortTitle: 'SGK Tin học 12 ICT (KNTT)',
@@ -54,9 +67,22 @@ export const REFERENCE_PDF_DOCS: ReferencePdfDoc[] = [
     gradeLabel: 'Lớp 12 (ICT)',
     pagesCount: 81,
     description:
-      'Bản PDF mẫu (81 trang): đầy đủ Mục lục 28 bài (PDF tr.6) và nội dung chi tiết Bài 1–14 (tr.5–78; công thức trang PDF = trang in + 2). Bài 15–28 đã được lập chỉ mục & soạn giáo án sẵn theo đúng Mục lục SGK.',
+      'Bản mẫu 81 trang (đã trích xuất ảnh từng trang): đầy đủ Mục lục 28 bài (tr. ảnh 6) và nội dung chi tiết Bài 1–14 (tr.in 5–78). Bài 15–28 đã có giáo án soạn sẵn theo đúng Mục lục SGK.',
     url: '/assets/aistudio/SGK_Tin_h_c_12_-___nh_h__ng_Tin_h_c__ng_d_ng-mau_compressed_5b940f70.pdf',
     fileName: 'SGK_Tin_hoc_12_ICT_KNTT_mau.pdf',
+    isPrimaryTextbook: true,
+  },
+  {
+    id: 'sgk-tin-12-cs-kntt',
+    title: 'SGK Tin học 12 – Định hướng Khoa học máy tính (Kết nối tri thức · Bản xem trước)',
+    shortTitle: 'SGK Tin học 12 CS (KNTT)',
+    category: 'SGK',
+    gradeLabel: 'Lớp 12 (CS)',
+    pagesCount: 85,
+    description:
+      'Bản mẫu 85 trang (đã trích xuất ảnh từng trang): đầy đủ Mục lục 30 bài (tr. ảnh 6) và nội dung chi tiết Bài 1–14 (tr.in 5–82). Bài 15–30 đã có giáo án soạn sẵn theo đúng Mục lục SGK.',
+    url: '/assets/aistudio/SGK_Tin_h_c_12_-___nh_h__ng_Khoa_h_c_m_y_t_nh-mau_compressed_925692c4.pdf',
+    fileName: 'SGK_Tin_hoc_12_CS_KNTT_mau.pdf',
     isPrimaryTextbook: true,
   },
   {
