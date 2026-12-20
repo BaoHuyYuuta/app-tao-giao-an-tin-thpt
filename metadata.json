@@ -1,0 +1,8 @@
+{
+  "name": "Trợ lý Giáo án Tin học — NLS",
+  "description": "Công cụ chuyên môn hỗ trợ giáo viên Tin học thiết kế Kế hoạch bài dạy (Giáo án) theo Công văn 5512, bám sát Chương trình Tin học 2018, Thông tư 02/2025/TT-BGDĐT và Công văn 3456.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

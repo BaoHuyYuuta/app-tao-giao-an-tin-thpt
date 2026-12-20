@@ -1,0 +1,196 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-cream: #FFF9F2;
+  --color-ivory: #FDF6EC;
+  --color-terracotta: #D96B38;
+  --color-terracotta-dark: #C25A2B;
+  --color-amber-soft: #F2B138;
+  --color-peach: #FDE6D2;
+  --color-peach-light: #FFF1E4;
+  --color-ink: #2D241E;
+  --color-ink-muted: #5C4D43;
+  --color-ink-subtle: #8A796E;
+  --color-sand: #EFE2D5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FFF9F2;
+    color: #2D241E;
+    scroll-behavior: smooth;
+    line-height: 1.6;
+  }
+
+  body {
+    background-color: #FFF9F2;
+    color: #2D241E;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D96B38;
+    outline-offset: 2px;
+  }
+}
+
+.warm-card {
+  background-color: #FFFFFF;
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px -12px rgba(180, 100, 40, 0.08), 0 2px 8px -2px rgba(180, 100, 40, 0.05);
+  border: 1px solid #F1E4D7;
+}
+
+.warm-card-hover {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.warm-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px -12px rgba(180, 100, 40, 0.14), 0 4px 12px -4px rgba(180, 100, 40, 0.08);
+  border-color: #E5CBB3;
+}
+
+.warm-btn-primary {
+  background-color: #D96B38;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -6px rgba(217, 107, 56, 0.45);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.warm-btn-primary:hover:not(:disabled) {
+  background-color: #C25A2B;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px -8px rgba(194, 90, 43, 0.55);
+}
+
+.warm-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth fade-in for modals, drawers & tab switches */
+@keyframes warmFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes warmSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-warm-in {
+  animation: warmFadeUp 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-in {
+  animation: warmSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom warm subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #DFCBB8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #C9AE94;
+}
+
+/* Print / A4 export layout */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 16mm 16mm 20mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-container {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    border-radius: 0 !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
