@@ -4,12 +4,15 @@ import {
   FileCheck2,
   FileText,
   FolderArchive,
+  HardDrive,
   Library,
   Menu,
   Plus,
   Sparkles,
+  UserCircle2,
   X,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext.tsx';
 
 export type WorkspaceTab =
   | 'soan-giao-an'
@@ -17,7 +20,8 @@ export type WorkspaceTab =
   | 'kho-sgk'
   | 'ct-thong-tu'
   | 'tro-ly-ai'
-  | 'kho-giao-an';
+  | 'kho-giao-an'
+  | 'ca-nhan';
 
 interface TopBarProps {
   activeTab: WorkspaceTab;
@@ -33,6 +37,17 @@ export default function TopBar({
   onNewPlan,
 }: TopBarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, authMode, isCloudUser } = useAuth();
+
+  const accountShortLabel = isCloudUser
+    ? (user?.displayName || user?.email?.split('@')[0] || 'Cá nhân')
+        .trim()
+        .split(' ')
+        .slice(-1)[0]
+        .slice(0, 10)
+    : authMode === 'local'
+    ? 'Thiết bị'
+    : 'Cá nhân';
 
   const navItems: {
     id: WorkspaceTab;
@@ -43,7 +58,7 @@ export default function TopBar({
     { id: 'soan-giao-an', label: 'Soạn giáo án', icon: FileText },
     { id: 'giao-an-san', label: 'Giáo án sẵn', icon: FileCheck2 },
     { id: 'kho-sgk', label: 'Kho SGK', icon: Library },
-    { id: 'ct-thong-tu', label: 'CT & Thông tư', icon: BookOpen },
+    { id: 'ct-thong-tu', label: 'Thông tư & NL', icon: BookOpen },
     { id: 'tro-ly-ai', label: 'Trợ lý AI', icon: Sparkles },
     { id: 'kho-giao-an', label: 'Đã lưu', icon: FolderArchive, count: savedCount },
   ];
@@ -154,15 +169,52 @@ export default function TopBar({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action + mobile/tablet hamburger */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Zone 3: Compact account chip + primary CTA + mobile menu */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelectTab('ca-nhan')}
+            title={
+              isCloudUser
+                ? `Tài khoản: ${user?.email ?? ''}`
+                : authMode === 'local'
+                ? 'Đang lưu trên thiết bị — mở mục Cá nhân'
+                : 'Mở mục Cá nhân (Đăng nhập / Đăng ký / Liên kết Google)'
+            }
+            className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer sm:inline-flex ${
+              activeTab === 'ca-nhan'
+                ? 'border-[#D96B38] bg-[#FDE6D2]/90 text-[#9A4219]'
+                : isCloudUser
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                : authMode === 'local'
+                ? 'border-[#E6D3C0] bg-[#FFF8F0] text-[#5C4D43] hover:bg-[#FDE6D2]/60'
+                : 'border-[#E0C7AF] bg-white text-[#2D241E] hover:border-[#D96B38]/60 hover:bg-[#FFF5EA]'
+            }`}
+          >
+            {isCloudUser && user?.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt=""
+                className="h-4 w-4 shrink-0 rounded-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : authMode === 'local' ? (
+              <HardDrive className="h-3.5 w-3.5 shrink-0 text-[#D96B38]" />
+            ) : (
+              <UserCircle2
+                className={`h-4 w-4 shrink-0 ${isCloudUser ? 'text-emerald-700' : 'text-[#D96B38]'}`}
+              />
+            )}
+            <span className="max-w-[78px] truncate">{accountShortLabel}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleCreateNew}
-            className="warm-btn-primary hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer sm:inline-flex"
+            className="warm-btn-primary hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer sm:inline-flex xl:px-4 xl:text-sm"
           >
             <Plus className="h-4 w-4 shrink-0" />
-            <span>Tạo giáo án mới</span>
+            <span>Tạo mới</span>
           </button>
 
           <button
@@ -211,8 +263,32 @@ export default function TopBar({
             })}
             <button
               type="button"
+              onClick={() => handleSelectTab('ca-nhan')}
+              className={`mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold cursor-pointer sm:hidden ${
+                activeTab === 'ca-nhan'
+                  ? 'border-[#D96B38] bg-[#FDE6D2]/85 text-[#9A4219]'
+                  : 'border-[#E6D3C0] bg-[#FFF8F0] text-[#2D241E]'
+              }`}
+            >
+              {isCloudUser ? (
+                <UserCircle2 className="h-4 w-4 text-emerald-700" />
+              ) : authMode === 'local' ? (
+                <HardDrive className="h-4 w-4 text-[#D96B38]" />
+              ) : (
+                <UserCircle2 className="h-4 w-4 text-[#D96B38]" />
+              )}
+              <span>
+                {isCloudUser
+                  ? `Cá nhân: ${user?.displayName || user?.email || 'Tài khoản'}`
+                  : authMode === 'local'
+                  ? 'Cá nhân (Đang lưu ở thiết bị)'
+                  : 'Cá nhân / Đăng nhập'}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={handleCreateNew}
-              className="warm-btn-primary mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer sm:hidden"
+              className="warm-btn-primary mt-1.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer sm:hidden"
             >
               <Plus className="h-4 w-4" />
               <span>Tạo giáo án mới</span>

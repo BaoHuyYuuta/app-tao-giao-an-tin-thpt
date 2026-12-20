@@ -10,6 +10,7 @@ import {
   Edit3,
   FileCode2,
   FileDown,
+  Globe,
   Loader2,
   Printer,
   RotateCcw,
@@ -42,6 +43,13 @@ interface LessonPlanViewProps {
   sourceSgkLesson?: SgkLessonEntry | null;
   onOpenSgkPdfPage?: (pdfPage: number) => void;
   onResetPrebuilt?: () => void;
+  isPublished?: boolean;
+  isPublishing?: boolean;
+  isGoogleUser?: boolean;
+  communityAuthorName?: string | null;
+  onPublishPublic?: (summaryNote: string) => Promise<void>;
+  onUnpublishPublic?: () => Promise<void>;
+  onRequestGoogleLogin?: () => void;
 }
 
 const REFINE_PRESETS = [
@@ -61,11 +69,20 @@ export default function LessonPlanView({
   sourceSgkLesson = null,
   onOpenSgkPdfPage,
   onResetPrebuilt,
+  isPublished = false,
+  isPublishing = false,
+  isGoogleUser = false,
+  communityAuthorName = null,
+  onPublishPublic,
+  onUnpublishPublic,
+  onRequestGoogleLogin,
 }: LessonPlanViewProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [showPublishBox, setShowPublishBox] = useState(false);
+  const [publishNote, setPublishNote] = useState('');
   const [refineInstruction, setRefineInstruction] = useState('');
 
   const handleCopyPlainText = async () => {
@@ -303,6 +320,34 @@ export default function LessonPlanView({
               </button>
             )}
 
+            {onPublishPublic && (
+              <button
+                type="button"
+                disabled={isPublishing}
+                onClick={() => {
+                  if (!isGoogleUser) {
+                    onRequestGoogleLogin?.();
+                    return;
+                  }
+                  setShowPublishBox((v) => !v);
+                }}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
+                  isPublished
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                    : 'border-[#E6D3C0] bg-white text-[#5C4D43] hover:border-[#D96B38]/60 hover:bg-[#FFF5EA] hover:text-[#9A4219]'
+                }`}
+              >
+                {isPublishing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Globe
+                    className={`h-3.5 w-3.5 ${isPublished ? 'text-emerald-700' : 'text-[#D96B38]'}`}
+                  />
+                )}
+                {isPublished ? 'Đã đăng công khai' : 'Đăng công khai'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => void handleDownloadPdf()}
@@ -363,6 +408,83 @@ export default function LessonPlanView({
             </button>
           </div>
         </div>
+
+        {communityAuthorName && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-950">
+            <span className="inline-flex items-center gap-1.5">
+              <Globe className="h-3.5 w-3.5 text-emerald-700" />
+              <span>
+                Đang xem giáo án tham khảo do <strong>{communityAuthorName}</strong> chia sẻ. Thầy/cô có thể chỉnh sửa và bấm <strong>Lưu giáo án</strong> để lưu bản riêng.
+              </span>
+            </span>
+          </div>
+        )}
+
+        {showPublishBox && isGoogleUser && onPublishPublic && (
+          <div className="space-y-2.5 rounded-2xl border border-[#EAD4BE] bg-[#FFF8F0] p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-[#2D241E]">
+                  {isPublished
+                    ? 'Giáo án này đang hiển thị công khai trong mục Cộng đồng đóng góp'
+                    : 'Đăng giáo án lên mục Công khai tham khảo (Cộng đồng đóng góp)'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#6B5A4E]">
+                  Mọi giáo viên khác (kể cả chế độ lưu thiết bị) đều có thể xem, tải PDF/Word và tạo bản sao riêng. Email của bạn sẽ không hiển thị công khai.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPublishBox(false)}
+                className="shrink-0 cursor-pointer text-xs font-semibold text-[#8A796E] hover:text-[#2D241E]"
+              >
+                Đóng
+              </button>
+            </div>
+
+            <input
+              type="text"
+              maxLength={300}
+              value={publishNote}
+              onChange={(e) => setPublishNote(e.target.value)}
+              placeholder="Ghi chú chia sẻ (không bắt buộc, VD: Đã thêm phiếu học tập & chia rõ 2 tiết thực hành)"
+              className="w-full rounded-xl border border-[#E6D3C0] bg-white px-3 py-2 text-xs text-[#2D241E] placeholder:text-[#9A897E] focus:border-[#D96B38] focus:outline-none"
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isPublishing}
+                onClick={async () => {
+                  await onPublishPublic(publishNote.trim());
+                  setShowPublishBox(false);
+                }}
+                className="warm-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-60"
+              >
+                {isPublishing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Globe className="h-3.5 w-3.5" />
+                )}
+                <span>{isPublished ? 'Cập nhật bản công khai' : 'Xác nhận đăng công khai'}</span>
+              </button>
+
+              {isPublished && onUnpublishPublic && (
+                <button
+                  type="button"
+                  disabled={isPublishing}
+                  onClick={async () => {
+                    await onUnpublishPublic();
+                    setShowPublishBox(false);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                >
+                  Gỡ khỏi công khai
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {pdfError && (
           <div className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -7,6 +7,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import TopBar, { type WorkspaceTab } from './components/TopBar.tsx';
+import AppFooter from './components/AppFooter.tsx';
+import AccountView from './components/AccountView.tsx';
+import AuthModal from './components/AuthModal.tsx';
 import ComposerStartStep, { type ComposerStep } from './components/ComposerStartStep.tsx';
 import LessonInputPanel from './components/LessonInputPanel.tsx';
 import ConfigSummaryCard from './components/ConfigSummaryCard.tsx';
@@ -19,6 +22,16 @@ import AiAssistantView, {
   type AssistantSuggestedLesson,
 } from './components/AiAssistantView.tsx';
 import ToastNotice, { type ToastItem } from './components/ToastNotice.tsx';
+import { useAuth } from './contexts/AuthContext.tsx';
+import {
+  createFirestoreSafeId,
+  deletePrivateLessonPlan,
+  fetchPublicLessonPlans,
+  publishPublicLessonPlan,
+  savePrivateLessonPlan,
+  subscribePrivateLessonPlans,
+  unpublishPublicLessonPlan,
+} from './firebase/lessonPlanStore.ts';
 import {
   getPrebuiltPlanByLessonId,
   sgkLessonToComposerInput,
@@ -34,6 +47,7 @@ import type {
   GeneratedLessonPlan,
   LessonAttachment,
   LessonPlanInput,
+  PublicLessonPlanEntry,
   SavedLessonPlan,
   SgkAnalysisResult,
   TextbookSeries,
@@ -124,6 +138,14 @@ function loadDraftInput(): { input: LessonPlanInput; hasDraft: boolean } {
 }
 
 export default function App() {
+  const {
+    user,
+    authReady,
+    isCloudUser,
+    isEmailVerified,
+    localDisplayName,
+    openAuthModal,
+  } = useAuth();
   const initialDraft = loadDraftInput();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('soan-giao-an');
   const [input, setInput] = useState<LessonPlanInput>(() => initialDraft.input);
@@ -131,7 +153,15 @@ export default function App() {
   const [currentPlan, setCurrentPlan] = useState<GeneratedLessonPlan | null>(null);
   const [showPlanView, setShowPlanView] = useState(false);
   const [activeSavedId, setActiveSavedId] = useState<string | null>(null);
-  const [savedPlans, setSavedPlans] = useState<SavedLessonPlan[]>(() => loadSavedPlans());
+  const [localPlans, setLocalPlans] = useState<SavedLessonPlan[]>(() => loadSavedPlans());
+  const [cloudPlans, setCloudPlans] = useState<SavedLessonPlan[]>([]);
+  const [communityPlans, setCommunityPlans] = useState<PublicLessonPlanEntry[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityError, setCommunityError] = useState<string | null>(null);
+  const [communityAuthorName, setCommunityAuthorName] = useState<string | null>(null);
+  const [publishPublicAfterGenerate, setPublishPublicAfterGenerate] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [isSyncingLocal, setIsSyncingLocal] = useState(false);
   const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -147,6 +177,7 @@ export default function App() {
   const [sgkPdfPage, setSgkPdfPage] = useState<number>(7);
   const [sgkJumpNonce, setSgkJumpNonce] = useState<number>(0);
   const [activePrebuiltLessonId, setActivePrebuiltLessonId] = useState<string | null>(null);
+  const [prebuiltInitialGrade, setPrebuiltInitialGrade] = useState<LoadedSgkGrade>(10);
   const [matchedSgkLesson, setMatchedSgkLesson] = useState<SgkLessonEntry | null>(null);
 
   // 3-step progressive composer state
@@ -156,6 +187,10 @@ export default function App() {
   const [candidateKnttLessons, setCandidateKnttLessons] = useState<SgkLessonEntry[]>([]);
   const [selectedKnttLesson, setSelectedKnttLesson] = useState<SgkLessonEntry | null>(null);
   const [detectedOtherSeries, setDetectedOtherSeries] = useState<TextbookSeries>('Cánh diều');
+
+  const cloudUpdateTimerRef = useRef<number | null>(null);
+
+  const savedPlans = isCloudUser ? cloudPlans : localPlans;
 
   const pushToast = useCallback(
     (message: string, tone: ToastItem['tone'] = 'success') => {
@@ -167,6 +202,19 @@ export default function App() {
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const loadCommunityPlans = useCallback(async () => {
+    setCommunityLoading(true);
+    setCommunityError(null);
+    try {
+      const items = await fetchPublicLessonPlans(80);
+      setCommunityPlans(items);
+    } catch {
+      setCommunityError('Không thể tải danh sách giáo án cộng đồng lúc này. Vui lòng thử làm mới.');
+    } finally {
+      setCommunityLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -186,13 +234,45 @@ export default function App() {
     };
   }, []);
 
+  // Always keep device-local plans persisted locally (never polluted by cloudPlans)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPlans));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(localPlans));
     } catch {
       // Ignore quota errors on localStorage
     }
-  }, [savedPlans]);
+  }, [localPlans]);
+
+  // Live sync private plans for signed-in Google user
+  useEffect(() => {
+    if (!authReady || !isCloudUser || !user?.uid) {
+      setCloudPlans([]);
+      return;
+    }
+    const unsubscribe = subscribePrivateLessonPlans(
+      user.uid,
+      (plans) => {
+        setCloudPlans(plans);
+      },
+      () => {
+        pushToast('Không thể đồng bộ giáo án từ tài khoản Google. Vui lòng kiểm tra kết nối.', 'error');
+      }
+    );
+    return unsubscribe;
+  }, [authReady, isCloudUser, user?.uid, pushToast]);
+
+  // Initial load of public community reference plans
+  useEffect(() => {
+    void loadCommunityPlans();
+  }, [loadCommunityPlans]);
+
+  useEffect(() => {
+    return () => {
+      if (cloudUpdateTimerRef.current !== null) {
+        window.clearTimeout(cloudUpdateTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSaveDraft = () => {
     try {
@@ -227,6 +307,16 @@ export default function App() {
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
+          if (response.status === 413) {
+            throw new Error(
+              'Dung lượng ảnh/PDF vượt giới hạn máy chủ. Vui lòng chọn ít trang hơn (1–2 ảnh rõ nét) rồi thử lại.'
+            );
+          }
+          if (response.status === 404) {
+            throw new Error(
+              'Không tìm thấy máy chủ AI (/api). Nếu bạn triển khai trên Vercel, hãy đảm bảo đã deploy kèm thư mục api/ và cấu hình GEMINI_API_KEY.'
+            );
+          }
           throw new Error(
             typeof payload.error === 'string'
               ? payload.error
@@ -308,7 +398,32 @@ export default function App() {
 
     if (input.attachments.length > 0) {
       const analysis = await handleAnalyzeAttachments(input.attachments);
-      if (!analysis) return;
+      if (!analysis) {
+        const fallbackQuery = entryQuery.trim();
+        if (fallbackQuery) {
+          const hits = searchAllSgkLessons(fallbackQuery, entryGradeFilter, 6);
+          if (hits.length > 0) {
+            setCandidateKnttLessons(hits);
+            setSelectedKnttLesson(hits[0]);
+          } else {
+            setCandidateKnttLessons([]);
+            setSelectedKnttLesson(null);
+            setInput((prev) => ({
+              ...prev,
+              lessonTitle: fallbackQuery,
+              grade: entryGradeFilter === 'all' ? prev.grade : entryGradeFilter,
+              textbookSeries: detectedOtherSeries,
+            }));
+          }
+          setComposerStep('choice');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          pushToast(
+            'Chưa đọc được ảnh bằng AI nên ứng dụng đã tìm nhanh theo tên bài thầy/cô vừa nhập.',
+            'info'
+          );
+        }
+        return;
+      }
 
       const detectedSeries = analysis.textbookSeries;
       const isExplicitOther =
@@ -422,11 +537,47 @@ export default function App() {
       if (!payload.plan) {
         throw new Error('Phản hồi máy chủ không chứa dữ liệu giáo án.');
       }
-      setCurrentPlan(payload.plan as GeneratedLessonPlan);
+      const generatedPlan = payload.plan as GeneratedLessonPlan;
+      setCurrentPlan(generatedPlan);
       setActiveSavedId(null);
       setActivePrebuiltLessonId(null);
+      setCommunityAuthorName(null);
       setShowPlanView(true);
-      pushToast('Đã tạo Kế hoạch bài dạy chuẩn CV 5512 & TT 02/2025.', 'success');
+
+      // If teacher checked "Đăng lên công khai tham khảo" and is signed in with Google
+      if (publishPublicAfterGenerate && isCloudUser && user && !isEmailVerified) {
+        pushToast('Đã tạo giáo án và lưu riêng. Hãy xác minh email hoặc liên kết Google trong mục Cá nhân để đăng công khai.', 'info');
+      } else if (publishPublicAfterGenerate && isCloudUser && user) {
+        const now = new Date().toISOString();
+        const { attachments: _omittedAttachments, ...inputWithoutAttachments } = targetInput;
+        void _omittedAttachments;
+        try {
+          const pubId = await publishPublicLessonPlan({
+            authorUid: user.uid,
+            authorName: user.displayName || 'Giáo viên Tin học',
+            summaryNote: '',
+            input: inputWithoutAttachments,
+            plan: generatedPlan,
+          });
+          const savedEntry: SavedLessonPlan = {
+            id: createFirestoreSafeId('khbd'),
+            createdAt: now,
+            updatedAt: now,
+            isPublic: true,
+            publicPlanId: pubId,
+            input: inputWithoutAttachments,
+            plan: generatedPlan,
+          };
+          await savePrivateLessonPlan(user.uid, savedEntry);
+          setActiveSavedId(savedEntry.id);
+          void loadCommunityPlans();
+          pushToast('Đã tạo giáo án, lưu vào tài khoản và đăng công khai tham khảo.', 'success');
+        } catch {
+          pushToast('Đã tạo giáo án, nhưng chưa đăng công khai được. Hãy xác minh email hoặc liên kết Google trong mục Cá nhân.', 'info');
+        }
+      } else {
+        pushToast('Đã tạo Kế hoạch bài dạy chuẩn CV 5512 & TT 02/2025.', 'success');
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Đã xảy ra lỗi khi tạo giáo án.';
@@ -527,11 +678,26 @@ export default function App() {
       setCurrentPlan(nextPlan);
       if (activeSavedId) {
         const now = new Date().toISOString();
-        setSavedPlans((prev) =>
-          prev.map((item) =>
-            item.id === activeSavedId ? { ...item, updatedAt: now, plan: nextPlan } : item
-          )
-        );
+        const existingItem = savedPlans.find((item) => item.id === activeSavedId);
+        if (existingItem) {
+          const updatedEntry: SavedLessonPlan = {
+            ...existingItem,
+            updatedAt: now,
+            plan: nextPlan,
+          };
+          if (isCloudUser && user) {
+            setCloudPlans((prev) =>
+              prev.map((item) => (item.id === activeSavedId ? updatedEntry : item))
+            );
+            void savePrivateLessonPlan(user.uid, updatedEntry).catch(() => {
+              pushToast('Không thể cập nhật giáo án lên Google lúc này.', 'error');
+            });
+          } else {
+            setLocalPlans((prev) =>
+              prev.map((item) => (item.id === activeSavedId ? updatedEntry : item))
+            );
+          }
+        }
       }
       pushToast('Đã cập nhật giáo án theo yêu cầu tinh chỉnh.', 'success');
     } catch (err) {
@@ -551,27 +717,38 @@ export default function App() {
     void _omittedAttachments;
 
     if (activeSavedId) {
-      setSavedPlans((prev) =>
-        prev.map((item) =>
-          item.id === activeSavedId
-            ? {
-                ...item,
-                updatedAt: now,
-                input: inputWithoutAttachments,
-                plan: currentPlan,
-              }
-            : item
-        )
-      );
-      pushToast('Đã cập nhật giáo án trong Kho lưu trữ.', 'success');
+      const existingItem = savedPlans.find((item) => item.id === activeSavedId);
+      const updatedEntry: SavedLessonPlan = {
+        id: activeSavedId,
+        createdAt: existingItem?.createdAt ?? now,
+        updatedAt: now,
+        sourceLessonId: existingItem?.sourceLessonId ?? activePrebuiltLessonId ?? undefined,
+        isPublic: existingItem?.isPublic,
+        publicPlanId: existingItem?.publicPlanId,
+        input: inputWithoutAttachments,
+        plan: currentPlan,
+      };
+      if (isCloudUser && user) {
+        setCloudPlans((prev) =>
+          prev.map((item) => (item.id === activeSavedId ? updatedEntry : item))
+        );
+        void savePrivateLessonPlan(user.uid, updatedEntry)
+          .then(() => {
+            pushToast('Đã cập nhật & đồng bộ giáo án lên tài khoản Google.', 'success');
+          })
+          .catch(() => {
+            pushToast('Không thể đồng bộ giáo án lên tài khoản Google.', 'error');
+          });
+      } else {
+        setLocalPlans((prev) =>
+          prev.map((item) => (item.id === activeSavedId ? updatedEntry : item))
+        );
+        pushToast('Đã cập nhật giáo án trong Kho lưu trữ trên thiết bị.', 'success');
+      }
       return;
     }
 
-    const newId =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `khbd-${Date.now()}`;
-
+    const newId = createFirestoreSafeId('khbd');
     const entry: SavedLessonPlan = {
       id: newId,
       createdAt: now,
@@ -581,38 +758,91 @@ export default function App() {
       plan: currentPlan,
     };
 
-    setSavedPlans((prev) => [entry, ...prev]);
-    setActiveSavedId(newId);
-    pushToast('Đã lưu giáo án vào Kho giáo án.', 'success');
+    if (isCloudUser && user) {
+      setCloudPlans((prev) => [entry, ...prev]);
+      setActiveSavedId(newId);
+      setCommunityAuthorName(null);
+      void savePrivateLessonPlan(user.uid, entry)
+        .then(() => {
+          pushToast('Đã lưu riêng vào tài khoản Google (tự đồng bộ giữa các thiết bị).', 'success');
+        })
+        .catch(() => {
+          pushToast('Không thể lưu giáo án lên tài khoản Google.', 'error');
+        });
+    } else {
+      setLocalPlans((prev) => [entry, ...prev]);
+      setActiveSavedId(newId);
+      setCommunityAuthorName(null);
+      pushToast('Đã lưu giáo án trên thiết bị này.', 'success');
+    }
   };
+
+  const scheduleCloudSave = useCallback(
+    (uid: string, entry: SavedLessonPlan) => {
+      if (cloudUpdateTimerRef.current !== null) {
+        window.clearTimeout(cloudUpdateTimerRef.current);
+      }
+      cloudUpdateTimerRef.current = window.setTimeout(() => {
+        void savePrivateLessonPlan(uid, entry).catch((err) => {
+          console.error('Debounced cloud save failed:', err);
+        });
+      }, 1200);
+    },
+    []
+  );
 
   const handleUpdatePlan = (nextPlan: GeneratedLessonPlan) => {
     setCurrentPlan(nextPlan);
     const now = new Date().toISOString();
     if (activeSavedId) {
-      setSavedPlans((prev) =>
-        prev.map((item) =>
-          item.id === activeSavedId ? { ...item, updatedAt: now, plan: nextPlan } : item
-        )
-      );
+      const existingItem = savedPlans.find((item) => item.id === activeSavedId);
+      const { attachments: _omittedAttachments, ...inputWithoutAttachments } = input;
+      void _omittedAttachments;
+      const updatedEntry: SavedLessonPlan = {
+        id: activeSavedId,
+        createdAt: existingItem?.createdAt ?? now,
+        updatedAt: now,
+        sourceLessonId: existingItem?.sourceLessonId ?? activePrebuiltLessonId ?? undefined,
+        isPublic: existingItem?.isPublic,
+        publicPlanId: existingItem?.publicPlanId,
+        input: existingItem?.input ?? inputWithoutAttachments,
+        plan: nextPlan,
+      };
+      if (isCloudUser && user) {
+        setCloudPlans((prev) =>
+          prev.map((item) => (item.id === activeSavedId ? updatedEntry : item))
+        );
+        scheduleCloudSave(user.uid, updatedEntry);
+      } else {
+        setLocalPlans((prev) =>
+          prev.map((item) => (item.id === activeSavedId ? updatedEntry : item))
+        );
+      }
       return;
     }
     if (activePrebuiltLessonId) {
       const existing = savedPlans.find((s) => s.sourceLessonId === activePrebuiltLessonId);
       if (existing) {
-        setSavedPlans((prev) =>
-          prev.map((item) =>
-            item.id === existing.id ? { ...item, updatedAt: now, plan: nextPlan } : item
-          )
-        );
+        const updatedEntry: SavedLessonPlan = {
+          ...existing,
+          updatedAt: now,
+          plan: nextPlan,
+        };
+        if (isCloudUser && user) {
+          setCloudPlans((prev) =>
+            prev.map((item) => (item.id === existing.id ? updatedEntry : item))
+          );
+          scheduleCloudSave(user.uid, updatedEntry);
+        } else {
+          setLocalPlans((prev) =>
+            prev.map((item) => (item.id === existing.id ? updatedEntry : item))
+          );
+        }
         setActiveSavedId(existing.id);
       } else {
         const { attachments: _omittedAttachments, ...inputWithoutAttachments } = input;
         void _omittedAttachments;
-        const newId =
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `khbd-sgk-${Date.now()}`;
+        const newId = createFirestoreSafeId('khbd-sgk');
         const entry: SavedLessonPlan = {
           id: newId,
           createdAt: now,
@@ -621,9 +851,122 @@ export default function App() {
           input: inputWithoutAttachments,
           plan: nextPlan,
         };
-        setSavedPlans((prev) => [entry, ...prev]);
+        if (isCloudUser && user) {
+          setCloudPlans((prev) => [entry, ...prev]);
+          scheduleCloudSave(user.uid, entry);
+        } else {
+          setLocalPlans((prev) => [entry, ...prev]);
+        }
         setActiveSavedId(newId);
       }
+    }
+  };
+
+  const handlePublishPublic = async (summaryNote: string) => {
+    if (!currentPlan) return;
+    if (!isCloudUser || !user) {
+      openAuthModal();
+      return;
+    }
+    if (!isEmailVerified) {
+      pushToast(
+        'Vui lòng xác minh email (hoặc liên kết tài khoản Google) trong mục Cá nhân trước khi đăng công khai.',
+        'info'
+      );
+      setActiveTab('ca-nhan');
+      return;
+    }
+    setIsPublishing(true);
+    try {
+      const now = new Date().toISOString();
+      const { attachments: _omittedAttachments, ...inputWithoutAttachments } = input;
+      void _omittedAttachments;
+      const existingSaved = activeSavedId
+        ? savedPlans.find((item) => item.id === activeSavedId)
+        : undefined;
+
+      const publicId = await publishPublicLessonPlan({
+        existingPublicId: existingSaved?.publicPlanId,
+        authorUid: user.uid,
+        authorName: user.displayName || 'Giáo viên Tin học',
+        sourceLessonId: existingSaved?.sourceLessonId ?? activePrebuiltLessonId ?? undefined,
+        summaryNote,
+        input: inputWithoutAttachments,
+        plan: currentPlan,
+      });
+
+      const savedId = existingSaved?.id ?? createFirestoreSafeId('khbd');
+      const savedEntry: SavedLessonPlan = {
+        id: savedId,
+        createdAt: existingSaved?.createdAt ?? now,
+        updatedAt: now,
+        sourceLessonId: existingSaved?.sourceLessonId ?? activePrebuiltLessonId ?? undefined,
+        isPublic: true,
+        publicPlanId: publicId,
+        input: inputWithoutAttachments,
+        plan: currentPlan,
+      };
+      await savePrivateLessonPlan(user.uid, savedEntry);
+      setActiveSavedId(savedId);
+      await loadCommunityPlans();
+      pushToast('Đã đăng giáo án lên mục Cộng đồng đóng góp để mọi người cùng xem.', 'success');
+    } catch {
+      pushToast('Không thể đăng công khai giáo án lúc này. Vui lòng thử lại.', 'error');
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleUnpublishPublic = async (targetPublicId?: string) => {
+    if (!isCloudUser || !user) return;
+    const existingSaved = activeSavedId
+      ? savedPlans.find((item) => item.id === activeSavedId)
+      : undefined;
+    const pubIdToRemove = targetPublicId ?? existingSaved?.publicPlanId;
+    if (!pubIdToRemove) return;
+
+    setIsPublishing(true);
+    try {
+      await unpublishPublicLessonPlan(pubIdToRemove);
+      const linkedPrivate = cloudPlans.find((p) => p.publicPlanId === pubIdToRemove);
+      if (linkedPrivate) {
+        await savePrivateLessonPlan(user.uid, {
+          ...linkedPrivate,
+          isPublic: false,
+          publicPlanId: '',
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      await loadCommunityPlans();
+      pushToast('Đã gỡ giáo án khỏi mục công khai tham khảo.', 'info');
+    } catch {
+      pushToast('Không thể gỡ giáo án công khai lúc này.', 'error');
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleSyncLocalToCloud = async () => {
+    if (!isCloudUser || !user || localPlans.length === 0) return;
+    setIsSyncingLocal(true);
+    try {
+      let count = 0;
+      for (const lp of localPlans) {
+        const safeId = createFirestoreSafeId('khbd-sync');
+        await savePrivateLessonPlan(user.uid, {
+          ...lp,
+          id: safeId,
+          isPublic: false,
+          publicPlanId: '',
+        });
+        count += 1;
+      }
+      setLocalPlans([]);
+      pushToast(`Đã chuyển ${count} giáo án từ thiết bị lên tài khoản của bạn.`, 'success');
+    } catch {
+      pushToast('Chuyển giáo án lên tài khoản chưa thành công. Dữ liệu trên thiết bị vẫn được giữ nguyên.', 'error');
+    } finally {
+      setIsSyncingLocal(false);
     }
   };
 
@@ -682,6 +1025,7 @@ export default function App() {
     setMatchedSgkLesson(lesson);
     setActivePrebuiltLessonId(lesson.id);
     setActiveSavedId(customized?.id ?? null);
+    setCommunityAuthorName(null);
     setCurrentPlan(planToOpen);
     setShowPlanView(true);
     setActiveTab('soan-giao-an');
@@ -694,9 +1038,45 @@ export default function App() {
     );
   };
 
+  const handleOpenCommunityPlan = (entry: PublicLessonPlanEntry) => {
+    setErrorMsg(null);
+    setAnalyzeError(null);
+    setAnalyzeSummary(null);
+    setInput({
+      ...DEFAULT_INPUT,
+      ...entry.input,
+      grade: entry.grade >= 10 && entry.grade <= 12 ? entry.grade : 10,
+      selectedNlsCodes: [],
+      attachments: [],
+    });
+    const isMine = Boolean(user && entry.authorUid === user.uid);
+    const matchingSaved = isMine
+      ? cloudPlans.find((s) => s.publicPlanId === entry.id)
+      : undefined;
+    setActiveSavedId(matchingSaved?.id ?? null);
+    setActivePrebuiltLessonId(entry.sourceLessonId || null);
+    setMatchedSgkLesson(entry.sourceLessonId ? getSgkLessonById(entry.sourceLessonId) ?? null : null);
+    setCommunityAuthorName(isMine ? null : entry.authorName);
+    setCurrentPlan(entry.plan);
+    setShowPlanView(true);
+    setComposerStep('configure');
+    setActiveTab('soan-giao-an');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleResetPrebuiltPlan = (lessonId: string) => {
     const lesson = getSgkLessonById(lessonId);
-    setSavedPlans((prev) => prev.filter((item) => item.sourceLessonId !== lessonId));
+    if (isCloudUser && user) {
+      const toRemove = cloudPlans.filter((item) => item.sourceLessonId === lessonId);
+      setCloudPlans((prev) => prev.filter((item) => item.sourceLessonId !== lessonId));
+      toRemove.forEach((item) => {
+        void deletePrivateLessonPlan(user.uid, item.id).catch(() => {
+          // ignore
+        });
+      });
+    } else {
+      setLocalPlans((prev) => prev.filter((item) => item.sourceLessonId !== lessonId));
+    }
     if (activePrebuiltLessonId === lessonId) {
       const freshPlan = getPrebuiltPlanByLessonId(lessonId);
       if (freshPlan) {
@@ -777,6 +1157,7 @@ export default function App() {
     setActiveSavedId(item.id);
     setActivePrebuiltLessonId(item.sourceLessonId ?? null);
     setMatchedSgkLesson(item.sourceLessonId ? getSgkLessonById(item.sourceLessonId) ?? null : null);
+    setCommunityAuthorName(null);
     setShowPlanView(true);
     setComposerStep('configure');
     setActiveTab('soan-giao-an');
@@ -784,7 +1165,14 @@ export default function App() {
   };
 
   const handleDeleteSavedPlan = (id: string) => {
-    setSavedPlans((prev) => prev.filter((item) => item.id !== id));
+    if (isCloudUser && user) {
+      setCloudPlans((prev) => prev.filter((item) => item.id !== id));
+      void deletePrivateLessonPlan(user.uid, id).catch(() => {
+        pushToast('Không thể xoá giáo án trên tài khoản Google.', 'error');
+      });
+    } else {
+      setLocalPlans((prev) => prev.filter((item) => item.id !== id));
+    }
     if (activeSavedId === id) {
       setActiveSavedId(null);
     }
@@ -800,6 +1188,7 @@ export default function App() {
     setActiveSavedId(null);
     setActivePrebuiltLessonId(null);
     setMatchedSgkLesson(null);
+    setCommunityAuthorName(null);
     setHasDraftSaved(false);
     setInput(DEFAULT_INPUT);
     setComposerStep('entry');
@@ -826,7 +1215,7 @@ export default function App() {
     activeTab === 'soan-giao-an' && (isGenerating || (currentPlan !== null && showPlanView));
 
   return (
-    <div className="min-h-screen bg-[#FFF9F2] text-[#2D241E]">
+    <div className="flex min-h-screen flex-col bg-[#FFF9F2] text-[#2D241E]">
       <TopBar
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -834,7 +1223,7 @@ export default function App() {
         onNewPlan={handleNewPlan}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-7">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-7">
         {errorMsg && (
           <div
             role="alert"
@@ -913,6 +1302,16 @@ export default function App() {
                           ? () => handleResetPrebuiltPlan(activeSourceSgkLesson.id)
                           : undefined
                       }
+                      isPublished={Boolean(
+                        activeSavedId &&
+                          savedPlans.find((s) => s.id === activeSavedId)?.isPublic
+                      )}
+                      isPublishing={isPublishing}
+                      isGoogleUser={isCloudUser}
+                      communityAuthorName={communityAuthorName}
+                      onPublishPublic={handlePublishPublic}
+                      onUnpublishPublic={() => handleUnpublishPublic()}
+                      onRequestGoogleLogin={openAuthModal}
                     />
                   )
                 )}
@@ -974,6 +1373,21 @@ export default function App() {
                     setActiveTab('tro-ly-ai');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
+                  onOpenSgkLibrary={() => {
+                    setActiveTab('kho-sgk');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenAccount={() => {
+                    setActiveTab('ca-nhan');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenGradeInPrebuilt={(grade) => {
+                    setPrebuiltInitialGrade(grade);
+                    setActiveTab('giao-an-san');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  communityPlans={communityPlans}
+                  onOpenCommunityPlan={handleOpenCommunityPlan}
                 />
               </div>
             ) : (
@@ -1061,6 +1475,10 @@ export default function App() {
                       isAnalyzing={isAnalyzing}
                       geminiConfigured={geminiConfigured}
                       hasDraftSaved={hasDraftSaved}
+                      publishPublicAfterGenerate={publishPublicAfterGenerate}
+                      onPublishPublicChange={setPublishPublicAfterGenerate}
+                      isGoogleUser={isCloudUser}
+                      onOpenAuthModal={openAuthModal}
                     />
                   </aside>
                 </div>
@@ -1071,13 +1489,35 @@ export default function App() {
 
         {activeTab === 'giao-an-san' && (
           <PrebuiltPlansView
+            initialGrade={prebuiltInitialGrade}
             savedPlans={savedPlans}
+            communityPlans={communityPlans}
+            communityLoading={communityLoading}
+            communityError={communityError}
+            currentUserUid={user?.uid ?? null}
+            onRefreshCommunity={loadCommunityPlans}
+            onOpenCommunityPlan={handleOpenCommunityPlan}
+            onDeleteCommunityPlan={async (publicId) => {
+              await handleUnpublishPublic(publicId);
+            }}
             onOpenPrebuiltPlan={handleOpenPrebuiltPlan}
             onResetPrebuiltPlan={handleResetPrebuiltPlan}
             onOpenSgkLessonPdf={handleOpenSgkLessonPdf}
             onUseInComposer={handleUseSgkInComposer}
             onExportPrebuiltWord={handleExportPrebuiltWord}
             onExportPrebuiltPdf={handleExportPrebuiltPdf}
+            onExportCommunityWord={(entry) => {
+              exportToWordDoc(entry.plan);
+              pushToast(`Đang tải file Word cho "${entry.title}".`, 'success');
+            }}
+            onExportCommunityPdf={async (entry) => {
+              try {
+                await exportToPdf(entry.plan);
+                pushToast(`Đã tải file PDF cho "${entry.title}".`, 'success');
+              } catch {
+                pushToast('Không thể xuất file PDF. Vui lòng thử lại.', 'error');
+              }
+            }}
           />
         )}
 
@@ -1091,14 +1531,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'ct-thong-tu' && (
-          <CurriculumCatalogView
-            savedPlans={savedPlans}
-            onOpenPrebuiltPlan={handleOpenPrebuiltPlan}
-            onOpenSgkLessonPdf={handleOpenSgkLessonPdf}
-            onUseSgkInComposer={handleUseSgkInComposer}
-          />
-        )}
+        {activeTab === 'ct-thong-tu' && <CurriculumCatalogView />}
 
         {activeTab === 'tro-ly-ai' && (
           <AiAssistantView
@@ -1123,6 +1556,13 @@ export default function App() {
           <SavedLibraryView
             savedPlans={savedPlans}
             activeSavedId={activeSavedId}
+            isGoogleUser={isCloudUser}
+            accountLabel={
+              isCloudUser
+                ? user?.displayName || user?.email || 'Tài khoản'
+                : localDisplayName
+            }
+            onOpenAuthModal={() => setActiveTab('ca-nhan')}
             onOpenPlan={handleOpenSavedPlan}
             onDeletePlan={handleDeleteSavedPlan}
             onJumpToComposer={() => {
@@ -1132,7 +1572,32 @@ export default function App() {
             }}
           />
         )}
+
+        {activeTab === 'ca-nhan' && (
+          <AccountView
+            cloudPlanCount={cloudPlans.length}
+            localPlanCount={localPlans.length}
+            onSyncLocalToCloud={handleSyncLocalToCloud}
+            isSyncingLocal={isSyncingLocal}
+            onOpenSavedLibrary={() => setActiveTab('kho-giao-an')}
+          />
+        )}
       </main>
+
+      <AppFooter
+        onNavigate={(tab) => {
+          if (tab === 'soan-giao-an') setShowPlanView(false);
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      <AuthModal
+        localPlanCount={localPlans.length}
+        onSyncLocalToCloud={handleSyncLocalToCloud}
+        isSyncingLocal={isSyncingLocal}
+        onOpenAccountPage={() => setActiveTab('ca-nhan')}
+      />
 
       <ToastNotice toasts={toasts} onDismiss={dismissToast} />
     </div>

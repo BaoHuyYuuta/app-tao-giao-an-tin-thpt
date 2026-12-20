@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -7,12 +7,18 @@ import {
   FileCheck2,
   FileDown,
   FileText,
+  Globe,
   Loader2,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
+  Trash2,
+  User,
   X,
 } from 'lucide-react';
+import bannerPrebuiltLibraryImg from '../assets/images/banner_prebuilt_library_1797763567812.jpg';
+import { CommunityShareVector } from './FriendlyVectors.tsx';
 import { getAllPrebuiltPlans } from '../data/prebuiltPlans10.ts';
 import type { SgkLessonEntry } from '../data/sgk10KnttData.ts';
 import {
@@ -25,6 +31,7 @@ import {
 } from '../data/sgkCatalog.ts';
 import type {
   GeneratedLessonPlan,
+  PublicLessonPlanEntry,
   SavedLessonPlan,
   TeachingMode,
 } from '../types/lessonPlan.ts';
@@ -32,12 +39,21 @@ import type {
 interface PrebuiltPlansViewProps {
   initialGrade?: LoadedSgkGrade;
   savedPlans: SavedLessonPlan[];
+  communityPlans: PublicLessonPlanEntry[];
+  communityLoading: boolean;
+  communityError: string | null;
+  currentUserUid: string | null;
+  onRefreshCommunity: () => Promise<void>;
+  onOpenCommunityPlan: (entry: PublicLessonPlanEntry) => void;
+  onDeleteCommunityPlan: (publicPlanId: string) => Promise<void>;
   onOpenPrebuiltPlan: (lesson: SgkLessonEntry) => void;
   onResetPrebuiltPlan: (lessonId: string) => void;
   onOpenSgkLessonPdf: (lesson: SgkLessonEntry) => void;
   onUseInComposer: (lesson: SgkLessonEntry) => void;
   onExportPrebuiltWord: (lesson: SgkLessonEntry, plan: GeneratedLessonPlan) => void;
   onExportPrebuiltPdf: (lesson: SgkLessonEntry, plan: GeneratedLessonPlan) => Promise<void>;
+  onExportCommunityWord: (entry: PublicLessonPlanEntry) => void;
+  onExportCommunityPdf: (entry: PublicLessonPlanEntry) => Promise<void>;
 }
 
 const MODE_FILTERS: { id: TeachingMode | 'all'; label: string }[] = [
@@ -50,20 +66,39 @@ const MODE_FILTERS: { id: TeachingMode | 'all'; label: string }[] = [
 export default function PrebuiltPlansView({
   initialGrade = 10,
   savedPlans,
+  communityPlans,
+  communityLoading,
+  communityError,
+  currentUserUid,
+  onRefreshCommunity,
+  onOpenCommunityPlan,
+  onDeleteCommunityPlan,
   onOpenPrebuiltPlan,
   onResetPrebuiltPlan,
   onOpenSgkLessonPdf,
   onUseInComposer,
   onExportPrebuiltWord,
   onExportPrebuiltPdf,
+  onExportCommunityWord,
+  onExportCommunityPdf,
 }: PrebuiltPlansViewProps) {
+  const [librarySection, setLibrarySection] = useState<'kntt' | 'community'>('kntt');
   const [selectedGrade, setSelectedGrade] = useState<LoadedSgkGrade>(initialGrade);
+  useEffect(() => {
+    setSelectedGrade(initialGrade);
+  }, [initialGrade]);
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState<TeachingMode | 'all'>('all');
   const [onlyEdited, setOnlyEdited] = useState(false);
   const [collapsedTopics, setCollapsedTopics] = useState<Record<string, boolean>>({});
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
+
+  // Community tab filters
+  const [communityQuery, setCommunityQuery] = useState('');
+  const [communityGrade, setCommunityGrade] = useState<'all' | 10 | 11 | 12>('all');
+  const [communityOrigin, setCommunityOrigin] = useState<'all' | 'prebuilt' | 'new'>('all');
+  const [confirmUnpubId, setConfirmUnpubId] = useState<string | null>(null);
 
   const handleExportPdf = async (lesson: SgkLessonEntry, plan: GeneratedLessonPlan) => {
     if (exportingPdfId) return;
@@ -72,6 +107,46 @@ export default function PrebuiltPlansView({
       await onExportPrebuiltPdf(lesson, plan);
     } finally {
       setExportingPdfId(null);
+    }
+  };
+
+  const handleExportCommunityPdf = async (entry: PublicLessonPlanEntry) => {
+    if (exportingPdfId) return;
+    setExportingPdfId(entry.id);
+    try {
+      await onExportCommunityPdf(entry);
+    } finally {
+      setExportingPdfId(null);
+    }
+  };
+
+  const filteredCommunity = useMemo(() => {
+    const q = communityQuery.trim().toLowerCase();
+    return communityPlans.filter((entry) => {
+      if (communityGrade !== 'all' && entry.grade !== communityGrade) return false;
+      if (communityOrigin === 'prebuilt' && !entry.isEditedFromPrebuilt) return false;
+      if (communityOrigin === 'new' && entry.isEditedFromPrebuilt) return false;
+      if (!q) return true;
+      const hay = [
+        entry.title,
+        entry.topicName,
+        entry.textbookSeries,
+        entry.authorName,
+        entry.summaryNote,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [communityPlans, communityQuery, communityGrade, communityOrigin]);
+
+  const formatShortDate = (iso: string) => {
+    try {
+      return new Intl.DateTimeFormat('vi-VN', {
+        dateStyle: 'short',
+      }).format(new Date(iso));
+    } catch {
+      return '';
     }
   };
 
@@ -164,19 +239,295 @@ export default function PrebuiltPlansView({
 
   return (
     <div className="space-y-5">
-      {/* Compact Header & Grade Switch */}
-      <section className="warm-card rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="font-display text-xl font-bold text-[#2D241E] sm:text-2xl">
-              Kho giáo án soạn sẵn THPT
-            </h1>
-            <p className="mt-1 text-sm text-[#5C4D43]">
-              Hiện chỉ mới cập nhật sẵn bộ <strong>Kết nối tri thức với cuộc sống</strong> (93 bài chuẩn CV 5512, gắn mã NLS NC1). Với <strong>Cánh diều</strong> hoặc <strong>Chân trời sáng tạo</strong>, thầy/cô vui lòng chụp ảnh / tải trang SGK tại mục <strong>Soạn giáo án</strong>.
-            </p>
+      {/* Library Section Switcher: KNTT Ready-Made vs Community Public */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-2xl border border-[#E6D3C0] bg-white p-1 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setLibrarySection('kntt')}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
+              librarySection === 'kntt'
+                ? 'bg-[#D96B38] text-white shadow-xs'
+                : 'text-[#5C4D43] hover:bg-[#FFF5EA] hover:text-[#2D241E]'
+            }`}
+          >
+            <FileCheck2 className="h-4 w-4" />
+            <span>Giáo án sẵn KNTT (93)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setLibrarySection('community');
+              void onRefreshCommunity();
+            }}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
+              librarySection === 'community'
+                ? 'bg-[#D96B38] text-white shadow-xs'
+                : 'text-[#5C4D43] hover:bg-[#FFF5EA] hover:text-[#2D241E]'
+            }`}
+          >
+            <Globe className="h-4 w-4" />
+            <span>Cộng đồng đóng góp</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                librarySection === 'community'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#FDE6D2] text-[#9A4219]'
+              }`}
+            >
+              {communityPlans.length}
+            </span>
+          </button>
+        </div>
+
+        {librarySection === 'community' && (
+          <button
+            type="button"
+            disabled={communityLoading}
+            onClick={() => void onRefreshCommunity()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6D3C0] bg-white px-3.5 py-2 text-xs font-semibold text-[#5C4D43] hover:bg-[#FFF5EA] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 text-[#D96B38] ${communityLoading ? 'animate-spin' : ''}`} />
+            <span>Làm mới danh sách</span>
+          </button>
+        )}
+      </div>
+
+      {librarySection === 'community' ? (
+        <section className="space-y-4">
+          <div className="warm-card space-y-4 rounded-2xl p-5 sm:p-6">
+            <div>
+              <h1 className="font-display text-xl font-bold text-[#2D241E] sm:text-2xl">
+                Giáo án cộng đồng đóng góp
+              </h1>
+              <p className="mt-1 text-sm text-[#5C4D43]">
+                Tổng hợp các giáo án đã chỉnh sửa hoặc soạn mới được các tài khoản khác đăng công khai tham khảo. Thầy/cô có thể mở xem, chỉnh sửa thành bản riêng hoặc tải PDF/Word trực tiếp.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 md:flex-row md:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#9B887A]" />
+                <input
+                  type="text"
+                  value={communityQuery}
+                  onChange={(e) => setCommunityQuery(e.target.value)}
+                  placeholder="Tìm bài học, bộ sách, tên giáo viên chia sẻ..."
+                  className="warm-input w-full rounded-xl py-2.5 pr-9 pl-10 text-sm"
+                />
+                {communityQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setCommunityQuery('')}
+                    aria-label="Xoá từ khoá"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer p-1 text-[#8A796E]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={communityGrade}
+                onChange={(e) =>
+                  setCommunityGrade(
+                    e.target.value === 'all' ? 'all' : (Number(e.target.value) as 10 | 11 | 12)
+                  )
+                }
+                aria-label="Lọc khối lớp"
+                className="rounded-xl border border-[#E6D3C0] bg-[#FFF9F2] px-3 py-2.5 text-sm font-medium text-[#2D241E]"
+              >
+                <option value="all">Tất cả lớp (10–12)</option>
+                <option value={10}>Lớp 10</option>
+                <option value={11}>Lớp 11</option>
+                <option value={12}>Lớp 12</option>
+              </select>
+
+              <select
+                value={communityOrigin}
+                onChange={(e) =>
+                  setCommunityOrigin(e.target.value as 'all' | 'prebuilt' | 'new')
+                }
+                aria-label="Lọc nguồn giáo án"
+                className="rounded-xl border border-[#E6D3C0] bg-[#FFF9F2] px-3 py-2.5 text-sm font-medium text-[#2D241E]"
+              >
+                <option value="all">Mọi nguồn</option>
+                <option value="prebuilt">Sửa từ KNTT sẵn</option>
+                <option value="new">Soạn mới</option>
+              </select>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          {communityError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+              {communityError}
+            </div>
+          )}
+
+          {communityLoading && communityPlans.length === 0 ? (
+            <div className="warm-card flex items-center justify-center gap-2.5 rounded-2xl py-14 text-sm text-[#7D6B5E]">
+              <Loader2 className="h-5 w-5 animate-spin text-[#D96B38]" />
+              <span>Đang tải giáo án cộng đồng...</span>
+            </div>
+          ) : filteredCommunity.length === 0 ? (
+            <div className="warm-card flex flex-col items-center rounded-2xl px-6 py-12 text-center">
+              <CommunityShareVector className="h-24 w-32" />
+              <p className="mt-3 font-display text-base font-bold text-[#2D241E]">
+                Chưa có giáo án công khai phù hợp
+              </p>
+              <p className="mt-1 max-w-md text-sm text-[#6B5A4E]">
+                Khi giáo viên đăng nhập tài khoản, tạo hoặc chỉnh sửa giáo án và chọn{' '}
+                <strong>Đăng công khai tham khảo</strong>, bài sẽ xuất hiện tại đây cho mọi người cùng xem.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {filteredCommunity.map((entry) => {
+                const isMine = Boolean(currentUserUid && entry.authorUid === currentUserUid);
+                const confirmingDelete = confirmUnpubId === entry.id;
+                return (
+                  <article
+                    key={entry.id}
+                    className="warm-card flex flex-col justify-between gap-3 rounded-2xl p-4 sm:p-5"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-[#FFF3E6] px-2 py-0.5 font-mono text-[11px] font-bold text-[#9A4219]">
+                          Lớp {entry.grade} · {entry.durationPeriods} tiết
+                        </span>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            entry.isEditedFromPrebuilt
+                              ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200'
+                              : 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'
+                          }`}
+                        >
+                          {entry.isEditedFromPrebuilt ? 'Sửa từ KNTT' : 'Soạn mới'}
+                        </span>
+                        <span className="rounded-md bg-[#F6EFE8] px-2 py-0.5 text-[11px] text-[#5C4D43]">
+                          {entry.textbookSeries}
+                        </span>
+                      </div>
+
+                      <h3 className="font-display text-[15px] font-bold leading-snug text-[#2D241E]">
+                        {entry.title}
+                      </h3>
+
+                      {entry.topicName && (
+                        <p className="line-clamp-1 text-xs text-[#6B5A4E]">
+                          Chủ đề: {entry.topicName}
+                        </p>
+                      )}
+
+                      {entry.summaryNote && (
+                        <p className="rounded-xl bg-[#FFF9F2] px-3 py-2 text-xs leading-relaxed text-[#5C4D43] ring-1 ring-[#EFE2D5]">
+                          {entry.summaryNote}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-2 pt-0.5 text-[11px] text-[#7D6B5E]">
+                        <User className="h-3.5 w-3.5 text-[#D96B38]" />
+                        <span className="font-semibold text-[#4A3D34]">
+                          {entry.authorName}
+                          {isMine ? ' (bạn)' : ''}
+                        </span>
+                        <span>·</span>
+                        <span>{formatShortDate(entry.updatedAt)}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F1E4D7] pt-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onOpenCommunityPlan(entry)}
+                          className="warm-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>Mở xem / Sửa</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={exportingPdfId !== null}
+                          onClick={() => void handleExportCommunityPdf(entry)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#E0A98A] bg-[#FFF4EA] px-2.5 py-1.5 text-xs font-bold text-[#9A4219] hover:bg-[#FDE6D2]/80 disabled:opacity-60"
+                        >
+                          {exportingPdfId === entry.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D96B38]" />
+                          ) : (
+                            <FileDown className="h-3.5 w-3.5 text-[#D96B38]" />
+                          )}
+                          <span>PDF</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onExportCommunityWord(entry)}
+                          title="Tải file Word (.doc)"
+                          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-[#E6D6C5] bg-white p-1.5 text-[#5C4D43] hover:bg-[#FFF9F2]"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      {isMine && (
+                        confirmingDelete ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await onDeleteCommunityPlan(entry.id);
+                                setConfirmUnpubId(null);
+                              }}
+                              className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                            >
+                              Xác nhận gỡ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmUnpubId(null)}
+                              className="cursor-pointer rounded-lg border border-[#E6D3C0] px-2 py-1 text-[11px] text-[#5C4D43]"
+                            >
+                              Huỷ
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmUnpubId(entry.id)}
+                            title="Gỡ khỏi mục công khai"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Gỡ</span>
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+      <>
+      {/* Warm Illustrated Header & Grade Switch */}
+      <section className="warm-card overflow-hidden rounded-2xl">
+        <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
+          <div className="flex flex-col justify-between gap-4 p-5 sm:p-6 lg:col-span-8">
+            <div>
+              <h1 className="font-display text-xl font-bold text-[#2D241E] sm:text-2xl">
+                Kho giáo án soạn sẵn THPT
+              </h1>
+              <p className="mt-1 text-sm leading-relaxed text-[#5C4D43]">
+                Hiện chỉ mới cập nhật sẵn bộ <strong>Kết nối tri thức với cuộc sống</strong> (93 bài chuẩn CV 5512, gắn mã NLS NC1). Với <strong>Cánh diều</strong> hoặc <strong>Chân trời sáng tạo</strong>, thầy/cô vui lòng chụp ảnh / tải trang SGK tại mục <strong>Soạn giáo án</strong>.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
             {([10, 11, 12] as LoadedSgkGrade[]).map((g) => {
               const meta = SGK_GRADE_META[g];
               const active = selectedGrade === g;
@@ -207,23 +558,34 @@ export default function PrebuiltPlansView({
               );
             })}
           </div>
+          </div>
+
+          <div className="relative hidden min-h-[160px] bg-[#FFF4E8] lg:col-span-4 lg:block">
+            <img
+              src={bannerPrebuiltLibraryImg}
+              alt="Minh họa kệ sách giáo khoa và giáo án soạn sẵn"
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+          </div>
         </div>
 
-        {/* Grade Summary Strip */}
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#F0E3D6] pt-3.5 text-xs text-[#6B5A4E]">
-          <span className="font-semibold text-[#2D241E]">{gradeMeta.fullLabel}</span>
-          <span className="font-mono tabular-nums">
-            {gradeMeta.topicCount} chủ đề · {gradeMeta.lessonCount} bài · {totalPeriodsInGrade} tiết
-          </span>
-          {gradeMeta.isPreviewPdf && (
-            <span className="rounded-md bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
-              PDF mẫu: Bài 1–14 · Bài 15–28 soạn sẵn theo Mục lục SGK
+        {/* Grade Summary Strip + Filter Bar */}
+        <div className="border-t border-[#F0E3D6] px-5 pb-5 pt-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6B5A4E]">
+            <span className="font-semibold text-[#2D241E]">{gradeMeta.fullLabel}</span>
+            <span className="font-mono tabular-nums">
+              {gradeMeta.topicCount} chủ đề · {gradeMeta.lessonCount} bài · {totalPeriodsInGrade} tiết
             </span>
-          )}
-        </div>
+            {gradeMeta.isPreviewPdf && (
+              <span className="rounded-md bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+                PDF mẫu: Bài 1–14 · Bài 15–28 soạn sẵn theo Mục lục SGK
+              </span>
+            )}
+          </div>
 
-        {/* Filter Bar */}
-        <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          {/* Filter Bar */}
+          <div className="mt-3.5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative flex-1 md:max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#9B887A]" />
             <input
@@ -286,6 +648,7 @@ export default function PrebuiltPlansView({
               </button>
             )}
           </div>
+        </div>
         </div>
       </section>
 
@@ -539,6 +902,8 @@ export default function PrebuiltPlansView({
             );
           })}
         </div>
+      )}
+      </>
       )}
     </div>
   );

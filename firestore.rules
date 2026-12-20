@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Reusable Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidGrade(g) {
+      return g is int && g >= 10 && g <= 12;
+    }
+
+    function isValidDuration(d) {
+      return d is int && d >= 1 && d <= 12;
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateLessonPlan(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'grade', 'textbookSeries', 'topicName',
+          'durationPeriods', 'sourceLessonId', 'isPublic', 'publicPlanId',
+          'input', 'plan', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'grade', 'textbookSeries', 'topicName',
+          'durationPeriods', 'sourceLessonId', 'isPublic', 'publicPlanId',
+          'input', 'plan', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
+        && isValidGrade(data.grade)
+        && data.textbookSeries is string && data.textbookSeries.size() >= 1 && data.textbookSeries.size() <= 100
+        && data.topicName is string && data.topicName.size() <= 250
+        && isValidDuration(data.durationPeriods)
+        && data.sourceLessonId is string && data.sourceLessonId.size() <= 128
+        && data.isPublic is bool
+        && data.publicPlanId is string && data.publicPlanId.size() <= 128
+        && data.input is map
+        && data.plan is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicLessonPlan(data) {
+      return data.keys().hasAll([
+          'authorUid', 'authorName', 'isVisible', 'isEditedFromPrebuilt',
+          'sourceLessonId', 'title', 'grade', 'textbookSeries', 'topicName',
+          'durationPeriods', 'summaryNote', 'input', 'plan', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid', 'authorName', 'isVisible', 'isEditedFromPrebuilt',
+          'sourceLessonId', 'title', 'grade', 'textbookSeries', 'topicName',
+          'durationPeriods', 'summaryNote', 'input', 'plan', 'createdAt', 'updatedAt'
+        ])
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.isVisible is bool
+        && data.isEditedFromPrebuilt is bool
+        && data.sourceLessonId is string && data.sourceLessonId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
+        && isValidGrade(data.grade)
+        && data.textbookSeries is string && data.textbookSeries.size() >= 1 && data.textbookSeries.size() <= 100
+        && data.topicName is string && data.topicName.size() <= 250
+        && isValidDuration(data.durationPeriods)
+        && data.summaryNote is string && data.summaryNote.size() <= 500
+        && data.input is map
+        && data.plan is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- 1. Private User Profile (PII isolated to owner only) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // ---- 2. Private Synced Lesson Plans (owner-only subcollection) ----
+      match /lessonPlans/{planId} {
+        allow get: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(planId)
+          && isOwner(userId)
+          && isValidPrivateLessonPlan(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(planId)
+          && isOwner(userId)
+          && isValidPrivateLessonPlan(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'grade', 'textbookSeries', 'topicName', 'durationPeriods',
+            'sourceLessonId', 'isPublic', 'publicPlanId', 'input', 'plan', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+      }
+    }
+
+    // ---- 3. Public Community Reference Plans (Zero PII) ----
+    match /publicLessonPlans/{publicPlanId} {
+      allow get: if isValidId(publicPlanId) && existing().isVisible == true;
+      allow list: if existing().isVisible == true;
+      allow create: if isValidId(publicPlanId)
+        && isVerifiedUser()
+        && isValidPublicLessonPlan(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().isVisible == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(publicPlanId)
+        && isVerifiedUser()
+        && isValidPublicLessonPlan(incoming())
+        && existing().authorUid == request.auth.uid
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName', 'isVisible', 'isEditedFromPrebuilt', 'sourceLessonId',
+          'title', 'grade', 'textbookSeries', 'topicName', 'durationPeriods',
+          'summaryNote', 'input', 'plan', 'updatedAt'
+        ]);
+      allow delete: if isValidId(publicPlanId)
+        && isVerifiedUser()
+        && existing().authorUid == request.auth.uid;
+    }
+  }
+}

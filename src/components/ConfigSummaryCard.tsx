@@ -7,6 +7,7 @@ import {
   Compass,
   Cpu,
   FileText,
+  Globe,
   GraduationCap,
   HelpCircle,
   Laptop,
@@ -29,6 +30,10 @@ interface ConfigSummaryCardProps {
   isAnalyzing: boolean;
   geminiConfigured: boolean | null;
   hasDraftSaved: boolean;
+  publishPublicAfterGenerate: boolean;
+  onPublishPublicChange: (next: boolean) => void;
+  isGoogleUser: boolean;
+  onOpenAuthModal: () => void;
 }
 
 export default function ConfigSummaryCard({
@@ -39,6 +44,10 @@ export default function ConfigSummaryCard({
   isAnalyzing,
   geminiConfigured,
   hasDraftSaved,
+  publishPublicAfterGenerate,
+  onPublishPublicChange,
+  isGoogleUser,
+  onOpenAuthModal,
 }: ConfigSummaryCardProps) {
   const trackLabel =
     input.track === 'ICT'
@@ -263,6 +272,43 @@ export default function ConfigSummaryCard({
           </p>
         </div>
       )}
+
+      {/* Public community sharing toggle when creating a new plan */}
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E7D4C1] bg-[#FFFBF6] p-3 transition-colors hover:border-[#D96B38]/60">
+        <input
+          type="checkbox"
+          checked={publishPublicAfterGenerate}
+          onChange={(e) => onPublishPublicChange(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[#D96B38] cursor-pointer"
+        />
+        <span className="text-xs leading-relaxed">
+          <span className="flex items-center gap-1.5 font-bold text-[#2D241E]">
+            <Globe className="h-3.5 w-3.5 text-[#D96B38]" />
+            <span>Đăng lên công khai tham khảo</span>
+          </span>
+          <span className="mt-0.5 block text-[11px] text-[#6B5A4E]">
+            {isGoogleUser ? (
+              'Sau khi tạo xong, giáo án sẽ được chia sẻ vào mục Cộng đồng để giáo viên khác cùng xem.'
+            ) : (
+              <>
+                Cần{' '}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenAuthModal();
+                  }}
+                  className="font-semibold text-[#B64E20] underline cursor-pointer"
+                >
+                  đăng nhập tài khoản
+                </button>{' '}
+                để đăng công khai (hoặc lưu riêng trên thiết bị này).
+              </>
+            )}
+          </span>
+        </span>
+      </label>
 
       <div className="space-y-2 pt-1">
         <button

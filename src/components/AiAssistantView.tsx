@@ -12,6 +12,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
+import bannerAiCompanionImg from '../assets/images/banner_ai_companion_1797763568838.jpg';
 import type { SgkLessonEntry } from '../data/sgk10KnttData.ts';
 import { searchAllSgkLessons, type LoadedSgkGrade } from '../data/sgkCatalog.ts';
 import type {
@@ -79,7 +80,7 @@ const GUIDE_STEPS = [
   {
     step: '4',
     title: 'Kho riêng gọn gàng',
-    desc: 'Giáo án sẵn (93 bài KNTT), Kho SGK (3 bộ sách gốc nhảy trang 2 chiều), và CT & Thông tư được tách thành từng mục riêng.',
+    desc: 'Giáo án sẵn (93 bài KNTT), Kho SGK (3 bộ sách gốc nhảy trang 2 chiều), và Thông tư & NL được tách thành từng mục riêng.',
   },
 ];
 
@@ -103,7 +104,7 @@ const INITIAL_MESSAGE: ChatMessage = {
   text:
     'Xin chào thầy/cô! Tôi là Trợ lý AI của ứng dụng Trợ lý Tin học THPT.\n\n' +
     'Thầy/cô có thể hỏi tôi:\n' +
-    '• Hướng dẫn cách dùng từng mục (Soạn giáo án, Giáo án sẵn, Kho SGK, CT & Thông tư).\n' +
+    '• Hướng dẫn cách dùng từng mục (Soạn giáo án, Giáo án sẵn, Kho SGK, Thông tư & NL).\n' +
     '• Tư vấn ý tưởng khởi động, trò chơi, cách chia tiết hoặc bài tập phân hoá.\n' +
     '• Nhờ tôi chuẩn bị sẵn cấu hình cho một bài học cụ thể để mở hoặc tạo giáo án chỉ với 1 bấm.',
 };
@@ -254,15 +255,24 @@ export default function AiAssistantView({
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* LEFT: Clear Guide + Quick Prompt Chips */}
         <aside className="space-y-4 lg:col-span-4">
-          <section className="warm-card space-y-4 rounded-3xl p-5">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDE6D2] text-[#D96B38]">
-                <Compass className="h-4 w-4" />
-              </span>
-              <h2 className="font-display text-[15px] font-bold text-[#2D241E]">
-                Hướng dẫn sử dụng nhanh
-              </h2>
+          <section className="warm-card overflow-hidden rounded-3xl">
+            <div className="relative h-44 w-full overflow-hidden bg-[#FFF6EA]">
+              <img
+                src={bannerAiCompanionImg}
+                alt="Minh họa đèn bàn ấm áp, sổ giáo án và ý tưởng giảng dạy"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
             </div>
+            <div className="space-y-4 p-5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FDE6D2] text-[#D96B38]">
+                  <Compass className="h-4 w-4" />
+                </span>
+                <h2 className="font-display text-[15px] font-bold text-[#2D241E]">
+                  Hướng dẫn sử dụng nhanh
+                </h2>
+              </div>
 
             <ol className="space-y-3">
               {GUIDE_STEPS.map((item) => (
@@ -284,6 +294,7 @@ export default function AiAssistantView({
               <strong>Kết nối tri thức</strong> (Lớp 10, 11 ICT, 12 ICT). Với{' '}
               <strong>Cánh diều</strong> và <strong>Chân trời sáng tạo</strong>, thầy/cô chụp
               ảnh SGK ở Bước 1 để AI phân tích và soạn mới.
+            </div>
             </div>
           </section>
 

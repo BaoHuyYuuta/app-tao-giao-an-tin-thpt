@@ -13,6 +13,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { TextbookStackVector } from './FriendlyVectors.tsx';
 import type { SgkLessonEntry } from '../data/sgk10KnttData.ts';
 import {
   findLessonAtPdfPage,
@@ -203,6 +204,9 @@ export default function SgkLibraryView({
             <p className="mt-0.5 text-sm text-[#5C4D43]">
               Hiện chỉ mới có sẵn bộ <strong>Kết nối tri thức với cuộc sống</strong> để tra cứu nhanh theo <strong>trang in</strong> hoặc <strong>trang PDF</strong>. Với <strong>Cánh diều</strong> / <strong>Chân trời sáng tạo</strong>, vui lòng tự chụp ảnh hoặc tải trang SGK ở mục <strong>Soạn giáo án</strong>.
             </p>
+          </div>
+          <div className="hidden shrink-0 sm:block">
+            <TextbookStackVector className="h-20 w-28" />
           </div>
         </div>
 

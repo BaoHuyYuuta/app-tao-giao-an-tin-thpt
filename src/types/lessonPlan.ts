@@ -214,8 +214,28 @@ export interface SavedLessonPlan {
   createdAt: string;
   updatedAt: string;
   sourceLessonId?: string;
+  isPublic?: boolean;
+  publicPlanId?: string;
   input: Omit<LessonPlanInput, 'attachments'>;
   plan: GeneratedLessonPlan;
+}
+
+export interface PublicLessonPlanEntry {
+  id: string;
+  authorUid: string;
+  authorName: string;
+  isEditedFromPrebuilt: boolean;
+  sourceLessonId: string;
+  title: string;
+  grade: number;
+  textbookSeries: string;
+  topicName: string;
+  durationPeriods: number;
+  summaryNote: string;
+  input: Omit<LessonPlanInput, 'attachments'>;
+  plan: GeneratedLessonPlan;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SgkSamplePreset {

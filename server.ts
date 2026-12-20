@@ -45,8 +45,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL_NAME = 'gemini-4-hydrogen';
-const ANALYZE_MODEL_NAME = 'gemini-helium';
+const MODEL_NAME = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+const ANALYZE_MODEL_NAME = process.env.GEMINI_ANALYZE_MODEL?.trim() || 'gemini-helium';
 
 const STANDARD_PHASES = [
   { index: 1, phaseName: 'Hoạt động 1: Mở đầu' },
@@ -1260,7 +1260,7 @@ function buildInputContentParts(
   return parts;
 }
 
-async function startServer() {
+export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json({ limit: '60mb' }));
 
@@ -1268,6 +1268,8 @@ async function startServer() {
     res.json({
       status: 'ok',
       geminiConfigured: Boolean(getAiClient()),
+      model: MODEL_NAME,
+      analyzeModel: ANALYZE_MODEL_NAME,
     });
   });
 
@@ -1276,7 +1278,8 @@ async function startServer() {
       const ai = getAiClient();
       if (!ai) {
         res.status(503).json({
-          error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Vui lòng thiết lập khóa API trong phần Secrets.',
+          error:
+            'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Hãy thêm GEMINI_API_KEY trong Vercel Environment Variables (hoặc AI Studio Secrets) rồi deploy lại.',
         });
         return;
       }
@@ -1638,7 +1641,7 @@ KIẾN THỨC CHÍNH XÁC VỀ ỨNG DỤNG (chỉ trả lời đúng sự thậ
   1) Bước 1: Chụp ảnh/tải trang SGK hoặc nhập tên bài học rồi nhấn "Tra cứu & Tiếp tục".
   2) Bước 2: Nếu khớp sách KNTT có sẵn -> hiện 2 lựa chọn: (a) Gợi ý giáo án sẵn có (mở sửa trực tiếp & xuất Word ngay) hoặc (b) Tự tạo giáo án mới theo ý bản thân. Nếu là sách khác -> chỉ có Phân tích & Soạn giáo án mới.
   3) Bước 3: Điều chỉnh chi tiết số tiết, lý thuyết/thực hành, số câu hỏi & số bài tập tách riêng, phong cách linh hoạt/chuẩn mực, ý tưởng riêng -> Tạo giáo án.
-- Các mục menu chính: Soạn giáo án, Giáo án sẵn (93 bài KNTT chia theo khối & chủ đề), Kho SGK (chỉ gồm 3 bộ SGK gốc, nhảy trang hai chiều Trang in <-> Trang PDF), CT & Thông tư (tách riêng Khung CT, Thông tư & Tập huấn, Năng lực & Thiết bị), Trợ lý AI (mục hiện tại), Đã lưu.
+- Các mục menu chính: Soạn giáo án, Giáo án sẵn (93 bài KNTT chia theo khối & chủ đề + cộng đồng đóng góp), Kho SGK (chỉ gồm 3 bộ SGK gốc, nhảy trang hai chiều Trang in <-> Trang PDF), Thông tư & NL (gồm Thông tư & Tập huấn, Năng lực & Thiết bị), Trợ lý AI (mục hiện tại), Đã lưu.
 
 PHONG CÁCH TRẢ LỜI:
 - Tiếng Việt thân thiện, rõ ràng, súc tích, dễ làm theo cho giáo viên không chuyên công nghệ.
@@ -1752,6 +1755,12 @@ Ngữ cảnh hiện tại của giáo viên (tham khảo nếu cần):
     }
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1774,7 +1783,9 @@ Ngữ cảnh hiện tại của giáo viên (tham khảo nếu cần):
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

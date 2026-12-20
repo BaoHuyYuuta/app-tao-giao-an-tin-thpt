@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile for a signed-in Google teacher account (contains email PII; owner-only access).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "PrivateLessonPlan": {
+      "title": "PrivateLessonPlan",
+      "description": "A lesson plan saved privately by a teacher account and synced across devices (no base64 attachments).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "grade": {
+          "type": "integer",
+          "description": "High school grade level (10, 11, or 12)."
+        },
+        "textbookSeries": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "topicName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250
+        },
+        "durationPeriods": {
+          "type": "integer",
+          "description": "Number of lesson periods (1 to 12)."
+        },
+        "sourceLessonId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "publicPlanId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "input": {
+          "type": "object",
+          "description": "Serialized LessonPlanInput settings without attachments."
+        },
+        "plan": {
+          "type": "object",
+          "description": "Full GeneratedLessonPlan structure."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "grade",
+        "textbookSeries",
+        "topicName",
+        "durationPeriods",
+        "sourceLessonId",
+        "isPublic",
+        "publicPlanId",
+        "input",
+        "plan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicLessonPlan": {
+      "title": "PublicLessonPlan",
+      "description": "Community-shared reference lesson plan with zero PII (visible to everyone for reading; editable/deletable only by its author).",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "isVisible": {
+          "type": "boolean"
+        },
+        "isEditedFromPrebuilt": {
+          "type": "boolean"
+        },
+        "sourceLessonId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "grade": {
+          "type": "integer"
+        },
+        "textbookSeries": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "topicName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250
+        },
+        "durationPeriods": {
+          "type": "integer"
+        },
+        "summaryNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "input": {
+          "type": "object",
+          "description": "LessonPlanInput settings without attachments."
+        },
+        "plan": {
+          "type": "object",
+          "description": "Full GeneratedLessonPlan structure."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "isVisible",
+        "isEditedFromPrebuilt",
+        "sourceLessonId",
+        "title",
+        "grade",
+        "textbookSeries",
+        "topicName",
+        "durationPeriods",
+        "summaryNote",
+        "input",
+        "plan",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profile storing displayName and email PII."
+    },
+    "/users/{userId}/lessonPlans/{planId}": {
+      "schema": { "$ref": "#/entities/PrivateLessonPlan" },
+      "description": "Owner-only private synced lesson plans for a Google-authenticated teacher."
+    },
+    "/publicLessonPlans/{publicPlanId}": {
+      "schema": { "$ref": "#/entities/PublicLessonPlan" },
+      "description": "Publicly readable community reference lesson plans shared by verified teachers (no PII)."
+    }
+  }
+}

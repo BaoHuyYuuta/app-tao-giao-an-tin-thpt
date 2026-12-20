@@ -1,31 +1,40 @@
 import { useMemo, useState } from 'react';
 import {
   BookMarked,
+  Cloud,
   Download,
   FileDown,
   FileText,
   FolderOpen,
+  Globe,
+  HardDrive,
   Loader2,
   Search,
   Trash2,
 } from 'lucide-react';
+import { EmptyPlansVector } from './FriendlyVectors.tsx';
 import type { SavedLessonPlan } from '../types/lessonPlan.ts';
 import { exportToPdf, exportToWordDoc } from '../utils/exportPlan.ts';
 
 interface SavedLibraryViewProps {
   savedPlans: SavedLessonPlan[];
   activeSavedId: string | null;
+  isGoogleUser: boolean;
+  accountLabel: string;
+  onOpenAuthModal: () => void;
   onOpenPlan: (item: SavedLessonPlan) => void;
   onDeletePlan: (id: string) => void;
   onJumpToComposer: () => void;
 }
 
 const GRADES = [10, 11, 12];
-const EMPTY_LIBRARY_IMG = '/src/assets/images/empty_lesson_library_1797615241368.jpg';
 
 export default function SavedLibraryView({
   savedPlans,
   activeSavedId,
+  isGoogleUser,
+  accountLabel,
+  onOpenAuthModal,
   onOpenPlan,
   onDeletePlan,
   onJumpToComposer,
@@ -35,7 +44,6 @@ export default function SavedLibraryView({
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const handleExportPdf = async (item: SavedLessonPlan) => {
     if (exportingPdfId) return;
@@ -109,12 +117,34 @@ export default function SavedLibraryView({
               <h1 className="font-display text-xl font-bold text-[#2D241E]">
                 Kho giáo án đã lưu
               </h1>
-              <p className="text-sm text-[#5C4D43]">
-                Lưu trữ trên trình duyệt · Hiện có{' '}
-                <strong className="font-mono tabular-nums text-[#2D241E]">
-                  {savedPlans.length}
-                </strong>{' '}
-                giáo án
+              <p className="flex flex-wrap items-center gap-1.5 text-sm text-[#5C4D43]">
+                {isGoogleUser ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
+                    <Cloud className="h-3.5 w-3.5" />
+                    Đồng bộ tài khoản ({accountLabel})
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-medium text-[#6B5A4E]">
+                    <HardDrive className="h-3.5 w-3.5 text-[#D96B38]" />
+                    Lưu ở thiết bị ({accountLabel})
+                  </span>
+                )}
+                <span>·</span>
+                <button
+                  type="button"
+                  onClick={onOpenAuthModal}
+                  className="cursor-pointer font-semibold text-[#B64E20] hover:underline"
+                >
+                  {isGoogleUser ? 'Mục Cá nhân' : 'Đăng nhập / Liên kết Google'}
+                </button>
+                <span>·</span>
+                <span>
+                  Hiện có{' '}
+                  <strong className="font-mono tabular-nums text-[#2D241E]">
+                    {savedPlans.length}
+                  </strong>{' '}
+                  giáo án
+                </span>
               </p>
             </div>
           </div>
@@ -161,20 +191,8 @@ export default function SavedLibraryView({
 
       {savedPlans.length === 0 ? (
         <div className="warm-card flex flex-col items-center p-8 text-center sm:p-12">
-          <div className="mb-5 w-full max-w-xs overflow-hidden rounded-2xl bg-[#FFF9F2]">
-            {!imgFailed ? (
-              <img
-                src={EMPTY_LIBRARY_IMG}
-                alt="Minh họa bàn làm việc gọn gàng của giáo viên với sổ giáo án và máy tính xách tay"
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="aspect-[4/3] w-full object-cover"
-              />
-            ) : (
-              <div className="flex aspect-[4/3] w-full items-center justify-center bg-[#FFF1E4] text-[#D96B38]">
-                <FolderOpen className="h-12 w-12" />
-              </div>
-            )}
+          <div className="mb-4">
+            <EmptyPlansVector className="h-28 w-40" />
           </div>
           <h2 className="font-display text-lg font-bold text-[#2D241E]">
             Chưa có giáo án nào được lưu
@@ -229,11 +247,19 @@ export default function SavedLibraryView({
                     <h3 className="font-display text-base font-semibold leading-snug text-[#2D241E]">
                       {metadata.lessonTitle}
                     </h3>
-                    {isActive && (
-                      <span className="shrink-0 rounded-lg bg-[#FDE6D2] px-2 py-0.5 text-xs font-semibold text-[#B64E20]">
-                        Đang mở
-                      </span>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {item.isPublic && (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                          <Globe className="h-3 w-3" />
+                          Công khai
+                        </span>
+                      )}
+                      {isActive && (
+                        <span className="rounded-lg bg-[#FDE6D2] px-2 py-0.5 text-xs font-semibold text-[#B64E20]">
+                          Đang mở
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-xs leading-relaxed text-[#5C4D43]">
